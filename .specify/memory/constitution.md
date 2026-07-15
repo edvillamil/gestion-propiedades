@@ -197,8 +197,14 @@ Cada iniciativa DEBE contener exactamente tres archivos:
 - `tasks.md` — pasos secuenciales, accionables y verificables, marcables como
   completados.
 
-El flujo obligatorio es: `speckit.specify` → `speckit.plan` → `speckit.tasks`
-→ `speckit.implement`. Ninguna fase puede saltarse. Cada tarea completada DEBE
+El flujo obligatorio mínimo es: speckit.specify → speckit.plan →
+speckit.tasks → speckit.implement. Para specs fundacionales o de alto
+impacto se recomienda añadir speckit.clarify (entre specify y plan) y
+speckit.analyze (entre plan y tasks). Ninguna fase obligatoria puede
+saltarse.
+
+
+Cada tarea completada DEBE
 marcarse como `[X]` en `tasks.md`.
 
 ---
