@@ -1,0 +1,403 @@
+# Investigación — Fase 0: Bootstrap del Proyecto
+
+**Spec**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Fecha**: 2026-07-15
+
+Este documento resuelve las incógnitas técnicas previas al diseño. Cada decisión
+se verificó ejecutando el resolutor de dependencias real contra el entorno de la
+máquina, no por inspección de documentación.
+
+---
+
+## D-001: Versión de Python del proyecto
+
+**Decisión**: Fijar el suelo en **Python 3.13** (`requires-python = ">=3.13"`) y
+alinear `.python-version` a `3.13`. Esto exige **modificar el andamiaje actual**,
+que viene apuntando a 3.14.
+
+**Contexto del conflicto**: el repositorio llegó a esta spec con una
+contradicción heredada de la plantilla inicial:
+
+| Fuente | Valor | Origen |
+|---|---|---|
+| `spec.md` / petición original | Python 3.13, `ruff target py313` | Esta spec |
+| Constitución v1.0.0, Principio IV | Python **3.13+** | Documento rector |
+| `pyproject.toml` | `requires-python = ">=3.14"` | Plantilla `uv init` |
+| `.python-version` | `3.14` | Plantilla `uv init` |
+| Intérprete instalado | 3.14.6 (único) | Máquina de desarrollo |
+
+**Rationale**: la investigación D-002 demuestra que el juego de dependencias que
+la spec fija **no es instalable en 3.14** sin romper sus propios rangos de
+versión. En 3.13 instala limpio y sin compilador. Además, 3.13 es lo que dicen
+tanto la spec como la constitución; el 3.14 del andamiaje nunca fue una decisión
+del proyecto, sino el valor por defecto de `uv init` en esta máquina. No hay
+tensión real con la constitución: `">=3.13"` es exactamente su Principio IV.
+
+`.python-version` se baja a `3.13` para que el intérprete de desarrollo coincida
+con el suelo declarado y las puertas de calidad se ejecuten sobre la versión que
+el proyecto promete soportar. `uv` descarga 3.13 automáticamente (verificado:
+`uv venv -p 3.13` funcionó sin intervención).
+
+**Alternativas consideradas**:
+
+- **Subir el proyecto a 3.14** (`requires-python = ">=3.14"`, `ruff target
+  py314`): rechazada. Obliga a subir `asyncpg` a `~=0.31.0` y `pydantic` a la
+  línea 2.46, contradiciendo los rangos que la spec fija de forma explícita.
+  Sería cambiar la spec para acomodar un valor por defecto accidental.
+- **Dejar `requires-python = ">=3.14"` con `ruff target py313`**: rechazada. Es
+  incoherente — declara soportar solo 3.14+ mientras el linter valida contra
+  3.13. Ruff infiere su target de `requires-python` cuando no se fija, y tenerlos
+  en desacuerdo desactiva silenciosamente comprobaciones.
+- **Mantener `.python-version = 3.14` con suelo `>=3.13`**: rechazada, aunque es
+  técnicamente válida (declarar 3.13 como mínimo y desarrollar en 3.14). Falla
+  por D-002: en 3.14 las dependencias no instalan, así que el entorno de
+  desarrollo sería inviable.
+
+---
+
+## D-002: Compatibilidad de las dependencias fijadas (hallazgo bloqueante)
+
+**Decisión**: Conservar **todos los rangos de dependencias tal como los fija la
+spec**, sin modificar ninguno. Son correctos — en Python 3.13.
+
+**Rationale**: se verificó por ejecución, no por lectura. El criterio de
+aceptación 1 de la spec (`uv sync` instala sin errores) **habría fallado** en el
+entorno actual (3.14). Dos bloqueos independientes:
+
+**1. `asyncpg~=0.30.0` no tiene wheels para 3.14.**
+El rango `~=0.30.0` significa `>=0.30.0, <0.31.0`, lo que excluye 0.31.0 — la
+primera versión con wheels para 3.14. Al no hallar wheel, `uv` recurre a
+compilar desde fuente y falla:
+
+```
+error: Microsoft Visual C++ 14.0 or greater is required.
+```
+
+**2. `pydantic~=2.10.0` arrastra `pydantic-core==2.27.2`, sin wheels para 3.14.**
+Mismo modo de fallo. `pydantic-core` es una extensión en Rust; sin wheel
+requiere cadena de compilación de Rust.
+
+**Verificación en 3.13** — las 13 dependencias de la spec, solo wheels, sin
+compilador:
+
+```
+uv pip install -r <deps de la spec> --only-binary :all:   → OK
+```
+
+**Alternativas consideradas**:
+
+- **Subir `asyncpg` a `~=0.31.0` y `pydantic` a `~=2.46`**: rechazada. Resuelve
+  el síntoma modificando dos decisiones explícitas de la spec, cuando la causa
+  real es el intérprete del andamiaje. Ver D-001.
+- **Instalar Microsoft C++ Build Tools**: rechazada. Impone una dependencia
+  pesada de entorno a cada persona del equipo y a CI, para compilar desde fuente
+  lo que existe precompilado en 3.13. Viola SC-001 (arranque en menos de 10
+  minutos, máximo 3 comandos).
+- **Permitir compilación desde fuente y aceptar la lentitud**: rechazada. No es
+  cuestión de lentitud: falla en seco sin compilador.
+
+---
+
+## D-003: Estructura del engine async contra el pooler gestionado
+
+**Decisión**: Un único `AsyncEngine` creado en `app/database.py` sobre
+`DATABASE_URL` (pooler en modo transacción, puerto 6543) con
+`statement_cache_size=0` y `prepared_statement_cache_size=0` en
+`connect_args`, y `ssl="require"`. Alembic usa una conexión aparte contra
+`DATABASE_URL_DIRECT` (puerto 5432).
+
+**Rationale**: el pooler en modo transacción multiplexa varias sesiones de
+cliente sobre una misma conexión de servidor y no garantiza que dos sentencias
+consecutivas viajen por la misma conexión física. Los prepared statements de
+asyncpg son estado ligado a la conexión: si sobreviven al cambio, aparecen
+errores del tipo `prepared statement "__asyncpg_stmt_x__" does not exist`. Por
+eso se desactiva la caché en ambos niveles (asyncpg y el dialecto de
+SQLAlchemy). Las migraciones exigen DDL y sesión estable, de ahí la conexión
+directa. Esta separación ya es normativa en las instrucciones de base de datos
+del repositorio.
+
+**Alternativas consideradas**:
+
+- **Usar la conexión directa también en runtime**: rechazada. Agota el cupo de
+  conexiones del proveedor gestionado y contradice las instrucciones de base de
+  datos, que lo prohíben de forma explícita.
+- **`NullPool` en el engine**: rechazada por innecesaria. El pooling ya ocurre
+  del lado del servidor; el pool por defecto de SQLAlchemy sobre el pooler es
+  adecuado y desactivar la caché de sentencias basta para la corrección.
+
+---
+
+## D-004: Verificación de salud y su contrato de fallo
+
+**Decisión**: `GET /health` ejecuta `SELECT 1` con `asyncio.timeout(3)`. Éxito →
+`200` con `{"status": "ok", "db": "ok"}`. Fallo o vencimiento del plazo → `503`
+con `{"status": "error", "db": "error"}`. El endpoint captura la excepción, la
+registra con `logger.warning` y devuelve el cuerpo tipado; nunca propaga la
+traza al cliente.
+
+**Rationale**: fijado por clarificación (sesión 2026-07-15) e integrado en
+FR-009. El plazo de 3 segundos deriva de SC-002 (reportar el fallo en menos de
+5 segundos) y deja margen para la serialización. Sin plazo explícito, una base
+de datos que acepta la conexión TCP pero no responde dejaría la petición colgada
+hasta el tiempo de espera del cliente — justo el caso límite que la spec
+enumera.
+
+**Nota sobre el modelado**: `503` se devuelve construyendo la respuesta con un
+código explícito, **no** lanzando `HTTPException`. El Principio V exige
+`HTTPException` o *un modelo de error tipado bien definido*; aquí el cuerpo de
+error tiene la misma forma que el de éxito por decisión de contrato (FR-009), lo
+que un `HTTPException` —que serializa a `{"detail": ...}`— rompería. Se usa un
+schema Pydantic `SaludOut` con `status_code` explícito en la ruta.
+
+**Alternativas consideradas**:
+
+- **`HTTPException(503)`**: rechazada por lo anterior: produciría
+  `{"detail": "..."}`, incumpliendo la forma acordada en FR-009.
+- **Sin plazo**: rechazada. Incumple SC-002 y el caso límite de base de datos
+  lenta.
+- **Comprobación con `pool.status()` o similar**: rechazada. Informa del estado
+  del pool local, no de que la base de datos responda. FR-008 exige consulta
+  real.
+
+---
+
+## D-005: Política de logging (diferido desde la clarificación)
+
+**Decisión**: `logging.getLogger(__name__)` con formato estructurado vía `extra`,
+según las instrucciones de backend. Niveles:
+
+- Arranque de la aplicación: un `INFO` con entorno y versión.
+- `GET /health` con éxito: **`DEBUG`**, no `INFO`.
+- `GET /health` con fallo: `WARNING`, con el tipo de excepción y sin la cadena
+  de conexión.
+- `GET /` : `INFO` a la entrada.
+- Nivel global tomado de `LOG_LEVEL`, por defecto `INFO`.
+
+**Rationale**: resuelve el punto diferido de la clarificación. La salud se
+registra en `DEBUG` en éxito porque un monitor la sondea cada pocos segundos: a
+`INFO` inundaría los logs y volvería inútil el registro justo cuando se
+necesita, durante un incidente. El fallo sí es `WARNING` porque es excepcional y
+accionable. Cumple FR-010 (registro en arranque y fallos, sin datos sensibles).
+
+**Alternativas consideradas**:
+
+- **`INFO` en cada salud exitosa**: rechazada por el ruido descrito.
+- **Silenciar la salud por completo**: rechazada. Deja sin rastro la
+  investigación de intermitencias; `DEBUG` la conserva y es activable.
+- **Logging estructurado en JSON con biblioteca dedicada**: rechazada para esta
+  spec. Añadiría una dependencia no justificada; el Principio IV exige
+  justificar cada dependencia extra y `logging` con `extra` cumple lo que pide
+  FR-010.
+
+---
+
+## D-006: Contenido de las tarjetas de métrica (diferido desde la clarificación)
+
+**Decisión**: tres tarjetas fijas en la plantilla, con iconos ya presentes en el
+conjunto de FR-017:
+
+| Etiqueta | Valor | Icono |
+|---|---|---|
+| Propiedades activas | 12 | `building-2` |
+| Inquilinos | 28 | `users` |
+| Ingresos del mes | $24,500 | `wallet` |
+
+**Rationale**: resuelve el punto diferido de la clarificación. Los valores son de
+ejemplo (FR-013) y anticipan las métricas que la spec 002 hará reales. Los tres
+iconos pertenecen al conjunto ya fijado, de modo que no introducen dependencias
+nuevas. Quedan escritos aquí para que `/speckit-tasks` no tenga que inventarlos.
+
+**Alternativas consideradas**:
+
+- **Valores en `0` o marcadores tipo `--`**: rechazada. No demuestran el
+  formateo de cifras ni de moneda, que es parte de lo que la tarjeta debe
+  probar visualmente.
+- **Calcularlos desde la base de datos**: rechazada. No hay entidades de dominio
+  hasta la 002; está fuera del alcance declarado.
+
+---
+
+## D-007: Obtención de los iconos oficiales
+
+**Decisión**: descargar los 13 SVG desde el repositorio oficial de Lucide en la
+etiqueta estable más reciente, vía la ruta cruda de cada archivo, y guardarlos
+sin alterar en `app/static/icons/`. Añadir `app/static/icons/LICENSE` con el
+aviso ISC de Lucide.
+
+**Rationale**: FR-017a exige los archivos oficiales sin regenerar su geometría, y
+la licencia ISC obliga a conservar el aviso de copyright. Descargar los archivos
+crudos es la vía más directa y no introduce Node ni el ecosistema npm en un
+proyecto Python. Los SVG de Lucide ya usan `stroke="currentColor"`, con lo que
+FR-017 (heredar color del contexto) se cumple sin modificarlos.
+
+**Riesgo asumido**: requiere acceso a red durante la implementación, tal como
+documenta el supuesto correspondiente de la spec. Si no lo hay, la tarea se
+bloquea y los archivos deben depositarse a mano; **no** deben generarse.
+
+**Alternativas consideradas**:
+
+- **Paquete npm `lucide-static`**: rechazada. Arrastra Node y `node_modules` a
+  un proyecto Python por 13 archivos estáticos.
+- **Generar el markup**: prohibida por FR-017a.
+
+---
+
+## D-008: Ubicación del endpoint raíz y del de salud
+
+**Decisión**: ambos se definen en `app/main.py`, sin crear un módulo bajo
+`app/modules/`. `app/modules/` queda vacío con solo `__init__.py`.
+
+**Rationale**: el Principio III ordena el código **de negocio** por feature. Ni
+la salud ni el tablero de demostración son features de negocio: la salud es
+infraestructura y el tablero es un armazón con datos fijos que la spec 002
+reemplazará por un módulo real. Crear `app/modules/dashboard/` aquí obligaría a
+inventar `service.py`, `repository.py` y `models.py` vacíos para una vista sin
+dominio — anticipación que el propio Principio III prohíbe. FR-001 exige
+explícitamente que la zona de módulos quede **preparada y vacía**.
+
+**Alternativas consideradas**:
+
+- **`app/modules/dashboard/`**: rechazada por lo anterior. Es además la puerta
+  de entrada natural para la spec que introduzca el tablero real.
+- **`app/modules/health/`**: rechazada. La salud no es dominio y su lugar
+  natural es el ensamblaje de la aplicación.
+
+---
+
+## D-009: Alcance de mypy `--strict`
+
+**Decisión**: configurar `mypy --strict` con ámbito `app/modules/`, tal como fija
+la spec. `app/main.py`, `app/config.py` y `app/database.py` quedan fuera del modo
+estricto.
+
+**Rationale**: es literalmente lo que dicen la spec (criterio 9) y el Principio
+IV («aplicado como mínimo a `app/modules/`»).
+
+**Consecuencia que conviene conocer**: `app/modules/` estará **vacío** al cerrar
+esta spec (D-008), así que `mypy --strict app/modules/` pasará de forma trivial,
+sin comprobar nada. El criterio de aceptación 9 se cumple, pero su valor real
+llega con la spec 002. Se deja constancia para que nadie lo lea como evidencia
+de que el código de esta spec está verificado por tipos. Se recomienda que una
+spec futura amplíe el ámbito a `app/`, decisión que excede el alcance de esta.
+
+**Alternativas consideradas**:
+
+- **Ampliar el ámbito a `app/` ahora**: rechazada. Contradice el criterio 9 de la
+  spec, que delimita el ámbito de forma explícita. Cambiarlo aquí sería
+  modificar la spec desde el plan, sin acuerdo.
+
+---
+
+## D-010: Estrategia de pruebas de humo
+
+**Decisión**: `httpx.AsyncClient` con `ASGITransport` contra la aplicación en
+memoria, sin levantar servidor. Dos pruebas en `tests/`: salud y tablero.
+`pytest-asyncio` en `asyncio_mode = "auto"`.
+
+**Rationale**: `ASGITransport` ejerce la aplicación real —enrutado, plantillas y
+serialización— sin puerto ni proceso, con lo que las pruebas son rápidas y
+deterministas. El Principio IV exige `httpx.AsyncClient` para pruebas HTTP de
+extremo a extremo.
+
+**Punto de atención**: la prueba de salud **no debe depender de una base de datos
+real**, o dejaría de ser una prueba de humo y fallaría sin red. Se sustituye la
+dependencia `get_session` vía `app.dependency_overrides` para ejercer ambas
+ramas —`200`/`ok` y `503`/`error`— de forma determinista. Así el contrato de
+FR-009 queda cubierto por pruebas y no solo por verificación manual.
+
+**Ubicación**: `tests/` en la raíz. Las instrucciones de backend fijan `tests/`
+**dentro** de cada módulo, pero esa regla aplica a `app/modules/**`, y estas
+pruebas cubren `app/main.py`, que no es un módulo. La estructura obligatoria de
+la constitución no contempla pruebas transversales, así que se elige la raíz por
+convención de pytest. Sin violación: la regla del módulo no aplica aquí.
+
+**Alternativas consideradas**:
+
+- **Prueba de salud contra la base de datos real**: rechazada. Ata la suite a la
+  red y a credenciales, e incumple el propósito de una prueba de humo.
+- **`TestClient` de FastAPI**: rechazada. Es síncrono y envuelve el bucle de
+  eventos; el Principio IV exige `httpx.AsyncClient`.
+
+---
+
+## D-011: Configuración concreta de las puertas de calidad
+
+**Decisión**: fijar en `pyproject.toml` la siguiente configuración, que FR-023,
+FR-024 y FR-025 exigen pero no detallan:
+
+```toml
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.mypy]
+strict = true
+files = ["app/modules"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+```
+
+**Rationale**: estos valores venían en la petición original de la spec, pero se
+perdieron en la cadena prompt → spec → plan. La auditoría de consistencia
+(hallazgo C3) los detectó ausentes de ambos documentos. Sin ellos, FR-023 es
+inverificable: *cualquier* configuración de ruff la satisfaría, y
+`/speckit-tasks` tendría que inventarlos.
+
+Los valores no son arbitrarios:
+
+- `target-version = "py313"` **debe coincidir con el suelo de `requires-python`**
+  fijado en D-001. Ruff infiere su objetivo de `requires-python` cuando no se
+  declara; tenerlos en desacuerdo desactiva comprobaciones en silencio.
+- `line-length = 88` es el valor por defecto de facto del ecosistema (heredado
+  de Black) y el que Ruff ya usa por defecto. Se declara de todas formas para
+  que sea explícito y no dependa de un default que puede cambiar.
+- Las reglas cubren errores (`E`), fallos lógicos (`F`), orden de imports (`I`),
+  bugs probables (`B`), modernización de sintaxis (`UP`) y —la más relevante
+  aquí— `ASYNC`, que detecta llamadas bloqueantes dentro de funciones `async`.
+  `ASYNC` es la que da dientes automáticos al Principio VII.
+
+**Alternativas consideradas**:
+
+- **Dejar la configuración a criterio de la implementación**: rechazada. Es lo
+  que produjo el hallazgo C3. Una puerta de calidad sin umbral definido no es
+  una puerta.
+- **Añadir `ALL` o conjuntos más amplios de reglas**: rechazada. La spec fija
+  seis familias; ampliarlas aquí sería una decisión de alcance sin acuerdo, y
+  `ALL` genera ruido que invita a silenciar reglas en masa.
+- **`line-length = 79` (PEP 8 estricto)**: rechazada. Contradice la petición
+  original y el ecosistema.
+
+---
+
+## D-012: Nombre del paquete
+
+**Decisión**: declarar `name = "realtor"` en `pyproject.toml`, sustituyendo el
+`name = "sdd"` actual. Sin cambios en la estructura de carpetas.
+
+**Rationale**: lo ordena la constitución de forma explícita. Su Sync Impact
+Report registra el `TODO(NOMBRE_PAQUETE)`: «pyproject.toml declara name = "sdd"
+mientras que esta constitution nombra al proyecto "Realtor". **Unificar antes de
+la primera feature**». Esta es la primera feature, así que el plazo es ahora.
+Recogido en FR-028 tras el hallazgo C2 de la auditoría.
+
+`sdd` es un residuo del andamiaje: era el nombre de la carpeta cuando se ejecutó
+`uv init`, no una decisión del proyecto.
+
+**Riesgo: ninguno.** `name` en `[project]` es el nombre de **distribución**, no
+el del paquete importable. El código sigue viviendo en `app/` y los imports
+siguen siendo `app.main`, `app.config`. Nada que renombrar en el código.
+
+**Nota de gobernanza**: retirar el `TODO(NOMBRE_PAQUETE)` de la constitución
+requiere una enmienda a ese documento y **queda fuera de esta spec**. Se aborda
+por `/speckit-constitution`. Aquí se resuelve el fondo del asunto; allí se
+retira la anotación.
+
+**Alternativas consideradas**:
+
+- **Mantener `sdd`**: rechazada. Incumple un mandato explícito de la
+  constitución con plazo vencido.
+- **Renombrar también `app/` a `realtor/`**: rechazada. La constitución fija
+  `app/` en su Estructura del Repositorio; renombrarlo la violaría.

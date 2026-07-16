@@ -1,43 +1,17 @@
 <!--
 Sync Impact Report
-==================
-Cambio de versión: (plantilla sin ratificar) → 1.0.0
-Motivo del bump: MAJOR inicial. Primera ratificación de la constitution; no existe
-versión previa con la que romper compatibilidad.
-
-Principios definidos (todos nuevos):
-  - I. Desarrollo Dirigido por Especificación (NO NEGOCIABLE)
-  - II. Arquitectura de Vertical Slice
-  - III. Hipermedia Renderizada en Servidor
-  - IV. Asincronía de Extremo a Extremo
-  - V. Español como Idioma del Proyecto
-
-Secciones añadidas:
-  - Restricciones Tecnológicas (antes [SECTION_2_NAME])
-  - Flujo de Desarrollo (antes [SECTION_3_NAME])
-  - Gobernanza
-
-Secciones eliminadas: ninguna.
-
-Plantillas dependientes:
-  ✅ .specify/templates/plan-template.md — sin cambios necesarios; su sección
-     "Constitution Check" (línea 39) delega los gates a este archivo de forma dinámica.
-  ✅ .specify/templates/spec-template.md — sin cambios necesarios; no fija restricciones
-     que esta constitution contradiga.
-  ✅ .specify/templates/tasks-template.md — sin cambios necesarios; la categorización de
-     tareas es compatible con la organización por slices.
-  ✅ README.md — vacío; no contiene referencias a principios que corregir.
-
-TODOs diferidos:
-  - TODO(NOMBRE_PAQUETE): pyproject.toml declara name = "sdd" mientras que esta
-    constitution nombra al proyecto "Realtor". Unificar antes de la primera feature.
-  - TODO(IDIOMA_IDENTIFICADORES): pendiente de confirmar si los identificadores de código
-    (variables, funciones, tablas) van en español o en inglés. Ver Principio V.
-  - TODO(DISCIPLINA_PRUEBAS): esta constitution no fija una política de testing porque no
-    se especificó. Ver Gobernanza.
+- Version change: 1.0.0 -> 1.1.0
+- Principios modificados:
+	- Ninguno
+- Secciones agregadas:
+	- Método de Trabajo: bloque "Modo Interactivo de Preguntas"
+- Secciones eliminadas:
+	- Ninguna
+- TODOs de seguimiento:
+	- Ninguno
 -->
 
-# Constitución del Proyecto Realtor
+# Realtor Constitution
 
 ## Principios Fundamentales
 
@@ -203,9 +177,75 @@ impacto se recomienda añadir speckit.clarify (entre specify y plan) y
 speckit.analyze (entre plan y tasks). Ninguna fase obligatoria puede
 saltarse.
 
+Cada tarea completada DEBE marcarse como `[X]` en `tasks.md`.
 
-Cada tarea completada DEBE
-marcarse como `[X]` en `tasks.md`.
+### Modo Interactivo de Preguntas
+
+Los comandos `speckit.specify` y `speckit.clarify` operan en **modo
+interactivo obligatorio**: presentan sus preguntas de una en una y esperan
+respuesta antes de continuar. El comando `speckit.plan` opera en **modo
+interactivo condicional**: solo lanza preguntas si existen decisiones
+estructurales que afecten todas las specs futuras y que no estén resueltas
+en la constitution ni en la spec vigente.
+
+Cuando un comando opera en modo interactivo, DEBE seguir este protocolo
+sin excepción:
+
+**Formato de pregunta con opciones:**
+
+```
+Pregunta [N de TOTAL] — [tema corto]
+─────────────────────────────────────
+[Enunciado claro de la pregunta]
+
+Por qué importa: [1 línea sobre el impacto de decidir mal]
+
+A) [opción concreta con valor específico]
+B) [opción concreta con valor específico]  ← Recomendado
+C) [opción concreta con valor específico]
+D) Otro — escribe tu respuesta
+
+> Responde con la letra (A, B, C o D) o escribe tu respuesta libre.
+```
+
+**Formato de pregunta Sí/No:**
+
+```
+Pregunta [N de TOTAL] — [tema corto]
+─────────────────────────────────────
+[Enunciado de la pregunta]
+
+Por qué importa: [1 línea]
+
+S) Sí  ← Recomendado
+N) No
+
+> Responde S o N.
+```
+
+**Reglas de las opciones:**
+
+- Cada opción (A, B, C) DEBE ser concreta y ejecutable, nunca genérica.
+  Ejemplo correcto: `1024px (tablet landscape)`.
+  Ejemplo prohibido: `Un breakpoint estándar`.
+- Las opciones DEBEN ser mutuamente excluyentes: cada una lleva a un
+  resultado de código distinto.
+- La opción marcada con `← Recomendado` DEBE ser la más adoptada por
+  equipos que usan este stack (FastAPI + SQLAlchemy async + Supabase +
+  Python 3.13) o la que mejor respeta los principios de esta constitution.
+- La opción `D) Otro` SIEMPRE debe estar presente como escape hatch para
+  respuesta personalizada.
+
+**Reglas de respuesta:**
+
+- Si el usuario responde con una letra (A, B, C, S o N): confirmar la
+  elección en una línea con el valor concreto elegido y pasar
+  inmediatamente a la siguiente pregunta.
+- Si el usuario responde con texto libre o elige D): aceptar la respuesta,
+  confirmarla en una línea y pasar a la siguiente pregunta.
+- Al terminar todas las preguntas: mostrar un resumen de las decisiones
+  tomadas y generar el artefacto correspondiente (`spec.md`, sección
+  "Clarificaciones" en `spec.md`, o `plan.md`).
 
 ---
 
@@ -230,5 +270,7 @@ rechazarse.
 ---
 
 ## Historial de versiones
-
-**Version**: 1.0.0 | **Ratified**: 2026-07-14 | **Last Amended**: 2026-07-14
+- **v1.0.0** — Versión inicial de la constitution.
+- **v1.1.0** — Agregado protocolo de Modo Interactivo de Preguntas en
+  Método de Trabajo. Define formato, reglas de opciones y reglas de
+  respuesta para speckit.specify, speckit.clarify y speckit.plan.
