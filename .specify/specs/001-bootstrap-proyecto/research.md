@@ -401,3 +401,100 @@ retira la anotación.
   constitución con plazo vencido.
 - **Renombrar también `app/` a `realtor/`**: rechazada. La constitución fija
   `app/` en su Estructura del Repositorio; renombrarlo la violaría.
+
+---
+
+## D-013: Corrección de D-003 — la receta contra el pooler estaba incompleta
+
+**Decisión**: **enmienda D-003.** La configuración correcta del engine contra el
+pooler en modo transacción es:
+
+```python
+_URL_RUNTIME = settings.url_runtime.update_query_dict(
+    {"prepared_statement_cache_size": "0"}   # parámetro de QUERY, no kwarg
+)
+
+engine = create_async_engine(
+    _URL_RUNTIME,
+    connect_args={
+        "statement_cache_size": 0,
+        "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
+        "ssl": "require",
+    },
+)
+```
+
+**Qué falló**: D-003 identificó bien el problema pero prescribió mal el remedio.
+Al implementarlo tal cual, `/health` fallaba **4 de 4 veces** contra el pooler
+real con:
+
+```
+DuplicatePreparedStatementError: prepared statement "__asyncpg_stmt_3__" already exists
+```
+
+Dos errores independientes en la receta original:
+
+1. **`prepared_statement_cache_size` en `connect_args` no hace nada.** No es un
+   parámetro de asyncpg sino del dialecto de SQLAlchemy, así que dentro de
+   `connect_args` se reenvía a `asyncpg.connect()`, que lo ignora. Tampoco se
+   acepta como kwarg de `create_async_engine` —lanza
+   `TypeError: Invalid argument(s) 'prepared_statement_cache_size'`—: solo se
+   admite por la **query de la URL**.
+
+2. **Desactivar las cachés no basta.** Era la premisa de fondo de D-003 y es
+   falsa. Aunque no se cacheen, asyncpg **sigue creando** prepared statements y
+   los nombra de forma secuencial (`__asyncpg_stmt_1__`,
+   `__asyncpg_stmt_2__`...). Como PgBouncer multiplexa varias sesiones de
+   cliente sobre la misma conexión de servidor, dos sesiones generan el mismo
+   nombre y chocan. La pieza que faltaba es `prepared_statement_name_func`: un
+   UUID por sentencia elimina la colisión de raíz.
+
+Nótese que el síntoma real fue `DuplicatePreparedStatementError` («ya existe»),
+no el `does not exist` que D-003 anticipaba. Son las dos caras de la misma
+multiplexación.
+
+**Verificación**: 8/8 sesiones consecutivas y 15/15 concurrentes contra el
+pooler real, sin un solo fallo. Antes: 0/4.
+
+**Lección**: D-003 se escribió por inspección de documentación. El error solo
+apareció al ejecutar contra la infraestructura real, y **habría llegado a
+producción como un fallo intermitente** —el más caro de diagnosticar—, porque
+depende de cómo PgBouncer reparta las conexiones en cada momento.
+
+---
+
+## D-014: Precalentado del pool al arrancar
+
+**Decisión**: la fase de arranque abre una conexión y ejecuta `SELECT 1` antes
+de aceptar tráfico. Es **best-effort**: si la base de datos no responde, se
+registra un `WARNING` y la aplicación arranca igual, con plazo propio de 10 s.
+
+**Qué lo motivó**: medido contra Supabase real, establecer la conexión TLS
+cuesta **~2.9 s**. Sin precalentado ese coste lo pagaba la primera petición a
+`/health`, con dos consecuencias, ambas observadas:
+
+- **Incumplía SC-002** aunque respondiera bien: 2.85–2.96 s cuando el criterio
+  exige menos de 1 s con la base de datos sana.
+- **Devolvía 503 falsos**: 1 de cada 3 arranques en frío superaba el plazo de
+  3 s de D-004 y reportaba la base de datos como caída **estando sana**. En
+  producción, un monitor que sondea justo tras el despliegue lo leería como un
+  despliegue fallido y podría disparar un rollback automático.
+
+**Resultado**: la primera petición pasó de 2.85–3.12 s (con 503 falsos) a
+**0.40–0.44 s**, con **cero** falsos positivos en tres arranques.
+
+**Por qué best-effort y no bloqueante**: la spec exige que la aplicación levante
+aunque la base de datos esté caída — diagnosticar eso es la función de
+`/health`. Verificado: con un host inalcanzable, la app arranca, sirve
+`/openapi.json` y `/health` responde `503`.
+
+**Alternativas consideradas**:
+
+- **Subir el plazo de salud de 3 s a 4-5 s**: rechazada. Trata el síntoma y no
+  la causa: seguiría incumpliendo SC-002 (<1 s) en la primera petición, y solo
+  desplaza el umbral donde la varianza de red vuelve a producir falsos
+  positivos.
+- **Precalentado bloqueante**: rechazada. Impediría arrancar con la base de
+  datos caída, violando el caso límite explícito de la spec.
+- **No precalentar y aceptar el arranque lento**: rechazada. Los 503 falsos no
+  son cosméticos: son una falsa alarma accionable por automatismos.
