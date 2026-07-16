@@ -30,14 +30,14 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **⚠️ BLOQUEANTE**: sin esta fase `uv sync` falla y **ninguna otra fase puede verificarse**. La investigación D-002 demostró que las dependencias no instalan en el Python que trae el andamiaje.
 
-- [ ] T1.1 [P] Corregir `.python-version`: cambiar `3.14` por `3.13` (D-001)
-- [ ] T1.2 Corregir la identidad y el suelo en `pyproject.toml`: `name = "realtor"` en lugar de `"sdd"` (FR-028, D-012), `requires-python = ">=3.13"` en lugar de `">=3.14"` (D-001), y descripción del proyecto en español
-- [ ] T1.3 Declarar las dependencias de producción en `pyproject.toml` con los rangos exactos de `plan.md`: `fastapi[standard]~=0.136.0`, `sqlalchemy[asyncio]~=2.0.36`, `asyncpg~=0.30.0`, `alembic~=1.14.0`, `pydantic~=2.10.0`, `pydantic-settings~=2.7.0`, `jinja2~=3.1.4`, `python-multipart~=0.0.20` (FR-027)
-- [ ] T1.4 Declarar las dependencias de desarrollo en `pyproject.toml` como dependency-group `dev`: `pytest~=8.3.0`, `pytest-asyncio~=0.25.0`, `httpx~=0.28.0`, `ruff~=0.8.0`, `mypy~=1.13.0` (FR-027)
-- [ ] T1.5 Configurar las tres puertas de calidad en `pyproject.toml` con los valores de D-011: `[tool.ruff]` con `target-version = "py313"` y `line-length = 88`; `[tool.ruff.lint]` con `select = ["E", "F", "I", "B", "UP", "ASYNC"]`; `[tool.mypy]` con `strict = true` y `files = ["app/modules"]`; `[tool.pytest.ini_options]` con `asyncio_mode = "auto"` (FR-023, FR-024, FR-025)
-- [ ] T1.6 Ejecutar `uv sync` y verificar que genera `uv.lock` **sin errores y sin compilar nada desde fuente** (FR-027). Si aparece `Microsoft Visual C++ 14.0 or greater is required`, T1.1 o T1.2 quedaron mal: se está resolviendo contra 3.14 (D-002)
-- [ ] T1.7 [P] Crear el árbol de carpetas de `app/` según la Estructura del Proyecto de `plan.md`: `app/__init__.py`, `app/modules/__init__.py` (vacío a propósito, FR-001), `app/static/css/`, `app/static/vendor/`, `app/static/icons/`, `app/templates/components/`, `app/templates/macros/`
-- [ ] T1.8 [P] Verificar que `.gitignore` excluye `.env` y `.venv/`; añadirlos si faltan (FR-004)
+- [X] T1.1 [P] Corregir `.python-version`: cambiar `3.14` por `3.13` (D-001)
+- [X] T1.2 Corregir la identidad y el suelo en `pyproject.toml`: `name = "realtor"` en lugar de `"sdd"` (FR-028, D-012), `requires-python = ">=3.13"` en lugar de `">=3.14"` (D-001), y descripción del proyecto en español
+- [X] T1.3 Declarar las dependencias de producción en `pyproject.toml` con los rangos exactos de `plan.md`: `fastapi[standard]~=0.136.0`, `sqlalchemy[asyncio]~=2.0.36`, `asyncpg~=0.30.0`, `alembic~=1.14.0`, `pydantic~=2.10.0`, `pydantic-settings~=2.7.0`, `jinja2~=3.1.4`, `python-multipart~=0.0.20` (FR-027)
+- [X] T1.4 Declarar las dependencias de desarrollo en `pyproject.toml` como dependency-group `dev`: `pytest~=8.3.0`, `pytest-asyncio~=0.25.0`, `httpx~=0.28.0`, `ruff~=0.8.0`, `mypy~=1.13.0` (FR-027)
+- [X] T1.5 Configurar las tres puertas de calidad en `pyproject.toml` con los valores de D-011: `[tool.ruff]` con `target-version = "py313"` y `line-length = 88`; `[tool.ruff.lint]` con `select = ["E", "F", "I", "B", "UP", "ASYNC"]`; `[tool.mypy]` con `strict = true` y `files = ["app/modules"]`; `[tool.pytest.ini_options]` con `asyncio_mode = "auto"` (FR-023, FR-024, FR-025)
+- [X] T1.6 Ejecutar `uv sync` y verificar que genera `uv.lock` **sin errores y sin compilar nada desde fuente** (FR-027). Si aparece `Microsoft Visual C++ 14.0 or greater is required`, T1.1 o T1.2 quedaron mal: se está resolviendo contra 3.14 (D-002)
+- [X] T1.7 [P] Crear el árbol de carpetas de `app/` según la Estructura del Proyecto de `plan.md`: `app/__init__.py`, `app/modules/__init__.py` (vacío a propósito, FR-001), `app/static/css/`, `app/static/vendor/`, `app/static/icons/`, `app/templates/components/`, `app/templates/macros/`
+- [X] T1.8 [P] Verificar que `.gitignore` excluye `.env` y `.venv/`; añadirlos si faltan (FR-004) — ya estaban presentes, sin cambios
 
 **Punto de control**: `uv sync` en verde. El proyecto es instalable en una máquina limpia sin compilador de C++.
 
