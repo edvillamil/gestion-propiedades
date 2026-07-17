@@ -1,0 +1,38 @@
+{#
+  ESQUELETO — Tarjeta de propiedad (FR-020a).
+
+  ⚠️ Este componente se entrega DELIBERADAMENTE INCOMPLETO. Renderiza una
+  entidad de dominio —Propiedad— que la spec 001 NO define. Está PROHIBIDO
+  inventar aquí su forma: la entidad la introduce la spec 002, y es esa spec
+  la que completa este esqueleto.
+
+  ── Contrato de datos esperado (indicativo, no normativo) ──
+  Recibe por contexto un objeto `propiedad` con, al menos:
+    propiedad.direccion     — texto. Título de la tarjeta.
+    propiedad.estado        — enumerado del dominio. Alimenta _badge_estado
+                              tras mapearse a una variante de color.
+    propiedad.renta_mensual — decimal ya formateado. Cifra destacada.
+
+  La spec 002 es la autoridad sobre la forma real de Propiedad y puede ajustar
+  este contrato. Se documenta aquí solo para dar forma al esqueleto, no para
+  fijar el dominio por anticipación (Principio III).
+
+  Cuando la 002 lo complete, deberá:
+    - Mapear propiedad.estado -> variante de color e incluir _badge_estado.
+    - Sustituir los marcadores de abajo por los datos reales.
+    - Añadir las acciones de la tarjeta (ver, editar) como enlaces o botones.
+#}
+<article class="card-propiedad card-propiedad--esqueleto" data-esqueleto>
+  {#
+    Marcadores visibles que dejan claro que el componente está pendiente.
+    No se conecta a `propiedad.*` todavía para no presuponer su forma.
+  #}
+  <div class="card-propiedad__cabecera">
+    <span class="card-propiedad__direccion texto-muted">
+      Tarjeta de propiedad (pendiente — spec 002)
+    </span>
+  </div>
+  <div class="card-propiedad__cuerpo">
+    <span class="card-propiedad__renta texto-muted">—</span>
+  </div>
+</article>

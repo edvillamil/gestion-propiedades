@@ -1,0 +1,42 @@
+{#
+  Campo de formulario: label + input + error inline + texto de ayuda
+  (FR-020, FR-022).
+
+  Contexto:
+    nombre    — atributo name/id del input (str, requerido).
+    etiqueta  — texto del <label for> (str, requerido).
+    tipo      — tipo de input (str, defecto "text").
+    valor     — valor actual (str, opcional).
+    requerido — bool, opcional.
+    ayuda     — texto de ayuda bajo el campo (str, opcional).
+    error     — mensaje de error inline (str, opcional).
+
+  El <label for> siempre queda asociado al input (FR-022). Cuando hay error,
+  el input referencia el mensaje con aria-describedby y marca aria-invalid.
+#}
+{% set id_ayuda = nombre ~ "-ayuda" %}
+{% set id_error = nombre ~ "-error" %}
+<div class="campo {{ 'campo--con-error' if error }}">
+  <label class="campo__label" for="{{ nombre }}">
+    {{ etiqueta }}
+    {% if requerido %}<span class="campo__requerido" aria-hidden="true">*</span>{% endif %}
+  </label>
+  <input
+    class="campo__input"
+    type="{{ tipo | default('text') }}"
+    id="{{ nombre }}"
+    name="{{ nombre }}"
+    value="{{ valor | default('') }}"
+    {% if requerido %}required{% endif %}
+    {% if error %}aria-invalid="true"{% endif %}
+    aria-describedby="
+      {%- if error %}{{ id_error }} {% endif %}{% if ayuda %}{{ id_ayuda }}{% endif -%}
+    "
+  />
+  {% if ayuda %}
+    <p class="campo__ayuda" id="{{ id_ayuda }}">{{ ayuda }}</p>
+  {% endif %}
+  {% if error %}
+    <p class="campo__error" id="{{ id_error }}">{{ error }}</p>
+  {% endif %}
+</div>

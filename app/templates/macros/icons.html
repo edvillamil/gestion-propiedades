@@ -1,0 +1,32 @@
+{#
+  Macro única para insertar iconos (FR-018).
+
+  Lee el SVG de app/static/icons/<nombre>.svg y lo incrusta EN LÍNEA en la
+  página. No usa <img> ni CDN: el icono debe heredar el color de su contexto
+  vía currentColor, y eso solo funciona con el SVG en línea (FR-017).
+
+  Uso:
+    {% raw %}{{ icon("users") }}{% endraw %}
+    {% raw %}{{ icon("alert-triangle", size=24, class="icono--peligro") }}{% endraw %}
+
+  Ojo: tres nombres no coinciden con los de Lucide (check-circle-2,
+  alert-triangle, alert-circle). Ver app/static/icons/README.md.
+#}
+
+{% macro icon(nombre, size=20, class="") -%}
+  {%- set svg = leer_icono(nombre) -%}
+  {%- if svg -%}
+    {{ svg
+       | replace('width="24"', 'width="' ~ size ~ '"')
+       | replace('height="24"', 'height="' ~ size ~ '"')
+       | replace('<svg', '<svg class="icono ' ~ class ~ '" aria-hidden="true" focusable="false"')
+       | safe }}
+  {%- else -%}
+    {#
+      Icono inexistente: no se rompe la página entera (caso límite de la
+      spec). En desarrollo el fallo es evidente por el marcador y por el
+      WARNING que emite leer_icono(); en producción queda contenido.
+    #}
+    <span class="icono icono--faltante" title="Icono no encontrado: {{ nombre }}"></span>
+  {%- endif -%}
+{%- endmacro %}

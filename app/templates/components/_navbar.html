@@ -1,0 +1,44 @@
+{#
+  Barra superior con breadcrumbs y acciones (FR-020).
+
+  Contexto opcional:
+    migas — lista de (etiqueta, destino) para el rastro de navegación.
+            El último elemento se marca como página actual.
+    titulo_pagina — título mostrado si no se pasan migas (str).
+
+  El botón de menú solo es visible por debajo de 1024px; abre la sidebar
+  (FR-021). Lleva aria-expanded y aria-label (FR-022).
+#}
+{% from "macros/icons.html" import icon %}
+<header class="navbar">
+  <button
+    type="button"
+    class="navbar__menu"
+    data-abrir-menu
+    aria-label="Abrir menú de navegación"
+    aria-expanded="false"
+    aria-controls="sidebar"
+  >
+    {{ icon("menu") }}
+  </button>
+
+  <nav class="navbar__migas" aria-label="Ruta de navegación">
+    {% if migas %}
+      <ol>
+        {% for etiqueta, destino in migas %}
+          {% if loop.last %}
+            <li aria-current="page">{{ etiqueta }}</li>
+          {% else %}
+            <li><a href="{{ destino }}">{{ etiqueta }}</a></li>
+          {% endif %}
+        {% endfor %}
+      </ol>
+    {% else %}
+      <span class="navbar__titulo">{{ titulo_pagina | default("Panel") }}</span>
+    {% endif %}
+  </nav>
+
+  <div class="navbar__acciones">
+    <span class="navbar__usuario texto-muted">Realtor demo</span>
+  </div>
+</header>

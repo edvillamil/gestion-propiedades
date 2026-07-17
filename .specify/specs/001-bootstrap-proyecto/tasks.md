@@ -75,12 +75,12 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **Propósito**: tokens, recursos estáticos e iconos. Todo servido desde el propio sistema.
 
-- [ ] T4.1 [P] [US2] Crear `app/static/css/app.css` con las **siete secciones comentadas** que fija la instrucción de frontend (reset, variables, tipografía, layout, componentes, utilidades, responsive) y los tokens en `:root` con los valores sugeridos de esa instrucción: colores, escala `--space-1..12`, `--radius-sm/md/lg`, `--shadow-sm/md/lg` y tipografía. Las secciones 4–7 pueden quedar como encabezado vacío en esta tarea (FR-014, FR-015)
-- [ ] T4.2 [P] [US2] Descargar `htmx.min.js` y guardarlo en `app/static/vendor/htmx.min.js`. **Prohibido referenciar un CDN** (FR-016, Principio IV)
-- [ ] T4.3 [P] [US2] Descargar los **13 SVG oficiales de Lucide** sin alterar su geometría a `app/static/icons/`: `layout-dashboard`, `building-2`, `users`, `file-text`, `wallet`, `wrench`, `settings`, `menu`, `x`, `check-circle-2`, `alert-triangle`, `alert-circle`, `info`. **Está prohibido generar o aproximar el trazado a mano** (FR-017a, D-007). Si no hay acceso a red, detenerse y pedir que se depositen a mano — no inventarlos
-- [ ] T4.4 [P] [US2] Crear `app/static/icons/LICENSE` con el aviso de copyright ISC de Lucide (FR-017a)
-- [ ] T4.5 [US2] Crear `app/templates/macros/icons.html` con la macro `icon(nombre, size=20, class="")` que lee el SVG desde `app/static/icons/<nombre>.svg` y lo incrusta inline, preservando `currentColor` para que herede el color del contexto (FR-017, FR-018). Depende de T4.3
-- [ ] T4.6 [US2] Montar `StaticFiles` en `app/main.py` sobre `/static` apuntando a `app/static`, y configurar `Jinja2Templates` sobre `app/templates` (FR-016)
+- [X] T4.1 [P] [US2] Crear `app/static/css/app.css` con las **siete secciones comentadas** que fija la instrucción de frontend (reset, variables, tipografía, layout, componentes, utilidades, responsive) y los tokens en `:root` con los valores sugeridos de esa instrucción: colores, escala `--space-1..12`, `--radius-sm/md/lg`, `--shadow-sm/md/lg` y tipografía. Las secciones 4–7 pueden quedar como encabezado vacío en esta tarea (FR-014, FR-015)
+- [X] T4.2 [P] [US2] Descargar `htmx.min.js` y guardarlo en `app/static/vendor/htmx.min.js`. **Prohibido referenciar un CDN** (FR-016, Principio IV)
+- [X] T4.3 [P] [US2] Descargar los **13 SVG oficiales de Lucide** sin alterar su geometría a `app/static/icons/`: `layout-dashboard`, `building-2`, `users`, `file-text`, `wallet`, `wrench`, `settings`, `menu`, `x`, `check-circle-2`, `alert-triangle`, `alert-circle`, `info`. **Está prohibido generar o aproximar el trazado a mano** (FR-017a, D-007). Si no hay acceso a red, detenerse y pedir que se depositen a mano — no inventarlos
+- [X] T4.4 [P] [US2] Crear `app/static/icons/LICENSE` con el aviso de copyright ISC de Lucide (FR-017a)
+- [X] T4.5 [US2] Crear `app/templates/macros/icons.html` con la macro `icon(nombre, size=20, class="")` que lee el SVG desde `app/static/icons/<nombre>.svg` y lo incrusta inline, preservando `currentColor` para que herede el color del contexto (FR-017, FR-018). Depende de T4.3
+- [X] T4.6 [US2] Montar `StaticFiles` en `app/main.py` sobre `/static` apuntando a `app/static`, y configurar `Jinja2Templates` sobre `app/templates` (FR-016)
 
 **Punto de control**: los recursos estáticos se sirven desde `/static` y la macro de iconos resuelve los 13 nombres.
 
@@ -90,16 +90,16 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **Propósito**: el layout base y los ocho componentes que la spec 002 solo consumirá.
 
-- [ ] T5.1 [US2] Crear `app/templates/base.html` con el layout de la instrucción de frontend: sidebar lateral fija + área principal + `<div id="flash-zone">` para mensajes efímeros. Enlazar `app.css` y `htmx.min.js` desde `/static` e importar la macro de iconos (FR-019)
-- [ ] T5.2 [P] [US2] Crear `app/templates/components/_sidebar.html`: navegación principal con iconos, `aria-current` en la sección activa (FR-020, FR-022)
-- [ ] T5.3 [P] [US2] Crear `app/templates/components/_navbar.html`: barra superior con breadcrumbs y botón de menú con `aria-expanded` y `aria-label` (FR-020, FR-022)
-- [ ] T5.4 [P] [US2] Crear `app/templates/components/_tarjeta_metrica.html`: KPI con número grande, etiqueta, tendencia e icono (FR-020)
-- [ ] T5.5 [P] [US2] Crear `app/templates/components/_alerta.html`: banner descartable en 4 variantes (éxito, advertencia, error, info), preparado para `hx-swap-oob` (FR-020)
-- [ ] T5.6 [P] [US2] Crear `app/templates/components/_badge_estado.html`: píldora con color por estado, recibiendo el estado por contexto (FR-020)
-- [ ] T5.7 [P] [US2] Crear `app/templates/components/_form_field.html`: `<label for>` asociado + input + error inline + texto de ayuda (FR-020, FR-022)
-- [ ] T5.8 [P] [US2] Crear `app/templates/components/_accesos_rapidos.html`: grid de atajos a acciones frecuentes (FR-020)
-- [ ] T5.9 [P] [US2] Crear `app/templates/components/_card_propiedad.html` **como esqueleto**, no terminado: marcado mínimo más un comentario Jinja2 que documente el contrato de datos esperado (`propiedad.direccion`, `propiedad.estado`, `propiedad.renta_mensual`) según `data-model.md`. **Está prohibido inventar aquí la entidad Propiedad**: la define la spec 002 (FR-020a)
-- [ ] T5.10 [US2] Escribir los estilos de los ocho componentes en la sección 5 de `app/static/css/app.css`, consumiendo **solo** tokens de `:root` — ningún componente fija colores, espaciados ni radios por su cuenta (FR-014). Clases en kebab-case y modificadores con doble guión. Depende de T5.2–T5.9 y va sola: todas escriben en el mismo archivo
+- [X] T5.1 [US2] Crear `app/templates/base.html` con el layout de la instrucción de frontend: sidebar lateral fija + área principal + `<div id="flash-zone">` para mensajes efímeros. Enlazar `app.css` y `htmx.min.js` desde `/static` e importar la macro de iconos (FR-019)
+- [X] T5.2 [P] [US2] Crear `app/templates/components/_sidebar.html`: navegación principal con iconos, `aria-current` en la sección activa (FR-020, FR-022)
+- [X] T5.3 [P] [US2] Crear `app/templates/components/_navbar.html`: barra superior con breadcrumbs y botón de menú con `aria-expanded` y `aria-label` (FR-020, FR-022)
+- [X] T5.4 [P] [US2] Crear `app/templates/components/_tarjeta_metrica.html`: KPI con número grande, etiqueta, tendencia e icono (FR-020)
+- [X] T5.5 [P] [US2] Crear `app/templates/components/_alerta.html`: banner descartable en 4 variantes (éxito, advertencia, error, info), preparado para `hx-swap-oob` (FR-020)
+- [X] T5.6 [P] [US2] Crear `app/templates/components/_badge_estado.html`: píldora con color por estado, recibiendo el estado por contexto (FR-020)
+- [X] T5.7 [P] [US2] Crear `app/templates/components/_form_field.html`: `<label for>` asociado + input + error inline + texto de ayuda (FR-020, FR-022)
+- [X] T5.8 [P] [US2] Crear `app/templates/components/_accesos_rapidos.html`: grid de atajos a acciones frecuentes (FR-020)
+- [X] T5.9 [P] [US2] Crear `app/templates/components/_card_propiedad.html` **como esqueleto**, no terminado: marcado mínimo más un comentario Jinja2 que documente el contrato de datos esperado (`propiedad.direccion`, `propiedad.estado`, `propiedad.renta_mensual`) según `data-model.md`. **Está prohibido inventar aquí la entidad Propiedad**: la define la spec 002 (FR-020a)
+- [X] T5.10 [US2] Escribir los estilos de los ocho componentes en la sección 5 de `app/static/css/app.css`, consumiendo **solo** tokens de `:root` — ningún componente fija colores, espaciados ni radios por su cuenta (FR-014). Clases en kebab-case y modificadores con doble guión. Depende de T5.2–T5.9 y va sola: todas escriben en el mismo archivo
 
 **Punto de control**: los 8 componentes existen; 7 terminados y `_card_propiedad` documentado como esqueleto.
 
@@ -111,12 +111,12 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **Prueba independiente**: abrir `/` en un navegador y estrechar la ventana. Ver [contracts/dashboard.md](./contracts/dashboard.md).
 
-- [ ] T6.1 [US2] Crear `app/templates/dashboard.html` extendiendo `base.html`, con sidebar, navbar y **exactamente tres** tarjetas de métrica con los valores fijos de D-006: «Propiedades activas / 12 / `building-2`», «Inquilinos / 28 / `users`», «Ingresos del mes / $24,500 / `wallet`» (FR-013)
-- [ ] T6.2 [US2] Implementar `GET /` en `app/main.py` renderizando `dashboard.html` con `Jinja2Templates`. **Sin consulta a base de datos**: la página debe renderizar aunque la base de datos esté caída (contracts/dashboard.md, regla 3). Registrar la entrada en `INFO` (D-005)
-- [ ] T6.3 [US2] Escribir el layout de sidebar + main en la sección 4 de `app/static/css/app.css`, desktop-first (FR-015)
-- [ ] T6.4 [US2] Escribir las media queries en la sección 7 de `app/static/css/app.css` con los **dos cortes** de FR-021: `max-width: 1024px` colapsa la sidebar a menú accionable; `max-width: 640px` apila las tarjetas en una columna y reduce el padding lateral. Sin desbordamiento horizontal en ningún ancho
-- [ ] T6.5 [US2] Verificar la accesibilidad mínima de FR-022 sobre `/`: foco visible en todo elemento accionable (nunca `outline: none` sin reemplazo), `aria-current` en la sección activa, `aria-expanded` en el botón de menú, `<button>`/`<a>` en vez de `<div onclick>`, contraste AA
-- [ ] T6.6 [US2] Verificar en navegador los cuatro tramos de SC-004 —360px, 640px, 1024px y 1920px— sin desbordamiento horizontal. En el panel de red confirmar además: **cero peticiones a dominios externos** (SC-005), que el tablero queda utilizable en **menos de 2 segundos** (SC-003), y que **el 100 % de los iconos** son SVG servidos por el propio sistema, sin webfonts, emojis ni imágenes externas (SC-007)
+- [X] T6.1 [US2] Crear `app/templates/dashboard.html` extendiendo `base.html`, con sidebar, navbar y **exactamente tres** tarjetas de métrica con los valores fijos de D-006: «Propiedades activas / 12 / `building-2`», «Inquilinos / 28 / `users`», «Ingresos del mes / $24,500 / `wallet`» (FR-013)
+- [X] T6.2 [US2] Implementar `GET /` en `app/main.py` renderizando `dashboard.html` con `Jinja2Templates`. **Sin consulta a base de datos**: la página debe renderizar aunque la base de datos esté caída (contracts/dashboard.md, regla 3). Registrar la entrada en `INFO` (D-005)
+- [X] T6.3 [US2] Escribir el layout de sidebar + main en la sección 4 de `app/static/css/app.css`, desktop-first (FR-015)
+- [X] T6.4 [US2] Escribir las media queries en la sección 7 de `app/static/css/app.css` con los **dos cortes** de FR-021: `max-width: 1024px` colapsa la sidebar a menú accionable; `max-width: 640px` apila las tarjetas en una columna y reduce el padding lateral. Sin desbordamiento horizontal en ningún ancho
+- [X] T6.5 [US2] Verificar la accesibilidad mínima de FR-022 sobre `/`: foco visible en todo elemento accionable (nunca `outline: none` sin reemplazo), `aria-current` en la sección activa, `aria-expanded` en el botón de menú, `<button>`/`<a>` en vez de `<div onclick>`, contraste AA
+- [X] T6.6 [US2] Verificar en navegador los cuatro tramos de SC-004 —360px, 640px, 1024px y 1920px— sin desbordamiento horizontal. En el panel de red confirmar además: **cero peticiones a dominios externos** (SC-005), que el tablero queda utilizable en **menos de 2 segundos** (SC-003), y que **el 100 % de los iconos** son SVG servidos por el propio sistema, sin webfonts, emojis ni imágenes externas (SC-007)
 
 **Punto de control**: US2 completa. El sistema visual es demostrable y consensuable.
 
@@ -128,10 +128,11 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **Prueba independiente**: aplicar migraciones sobre una base de datos limpia y reaplicarlas.
 
-- [ ] T7.1 [US3] Inicializar Alembic en modo async: generar `alembic/` y `alembic.ini` en la raíz (FR-011)
-- [ ] T7.2 [US3] Configurar `alembic/env.py` en modo async para que lea **`DATABASE_URL_DIRECT`** (puerto 5432) desde `app.config.settings`, no `DATABASE_URL`. Importar `Base` de `app.database` como `target_metadata`. Usar el pooler para migrar cuelga o falla (FR-011, D-003)
-- [ ] T7.3 [US3] Crear la migración de línea base **vacía** en `alembic/versions/`: `upgrade()` y `downgrade()` con `pass`, sin tablas ni extensiones. **Nada de pgcrypto**: `gen_random_uuid()` está en el core desde PostgreSQL 13 (FR-012)
-- [ ] T7.4 [US3] Ejecutar `uv run alembic upgrade head` contra la base de datos y verificar que termina sin errores dejando `alembic_version` con la revisión baseline; reaplicarlo y confirmar **cero cambios** (SC-009)
+- [X] T7.1 [US3] Inicializar Alembic en modo async: generar `alembic/` y `alembic.ini` en la raíz (FR-011)
+- [X] T7.2 [US3] Configurar `alembic/env.py` en modo async para que lea **`DATABASE_URL_DIRECT`** (puerto 5432) desde `app.config.settings`, no `DATABASE_URL`. Importar `Base` de `app.database` como `target_metadata`. Usar el pooler para migrar cuelga o falla (FR-011, D-003)
+- [X] T7.3 [US3] Crear la migración de línea base **vacía** en `alembic/versions/`: `upgrade()` y `downgrade()` con `pass`, sin tablas ni extensiones. **Nada de pgcrypto**: `gen_random_uuid()` está en el core desde PostgreSQL 13 (FR-012)
+- [X] T7.4 [US3] Ejecutar `uv run alembic upgrade head` contra la base de datos y verificar que termina sin errores dejando `alembic_version` con la revisión baseline; reaplicarlo y confirmar **cero cambios** (SC-009).
+  **Verificado contra Supabase real** vía session pooler (D-015): `upgrade head` aplicó `b616af20a429`, `alembic current` la reporta como head, reaplicar no hizo nada. Destapó dos hallazgos: la conexión directa es IPv6-only e inservible en IPv4 (D-015) y la instancia tiene 4 tablas ajenas preexistentes, riesgo para la 002 (D-016)
 
 **Punto de control**: US3 completa. La spec 002 tiene revisión padre.
 
@@ -143,14 +144,14 @@ Monolito modular único (Principio I): `app/` en la raíz, `tests/` en la raíz,
 
 **Prueba independiente**: ejecutar las cuatro verificaciones sobre el repositorio.
 
-- [ ] T8.1 [US4] Crear `tests/__init__.py` y `tests/conftest.py` con la fixture de cliente `httpx.AsyncClient` sobre `ASGITransport` en memoria —sin levantar servidor ni abrir puerto— y una fixture que sustituya `get_session` vía `app.dependency_overrides`, con variantes de sesión sana y sesión que lanza excepción (D-010)
-- [ ] T8.2 [US4] Escribir en `tests/test_smoke.py` los dos casos de salud de [contracts/health.md](./contracts/health.md): con sesión sana, `200` y `{"status":"ok","db":"ok"}`; con sesión que falla, `503` y `{"status":"error","db":"error"}`. **La prueba no debe tocar una base de datos real** o deja de ser humo y falla sin red (FR-025, D-010)
-- [ ] T8.3 [US4] Añadir a `tests/test_smoke.py` los dos casos del tablero: `GET /` devuelve `200` con `Content-Type: text/html`, y el cuerpo contiene los marcadores de la sidebar y las tres tarjetas (FR-025). Depende de T8.2: mismo archivo
-- [ ] T8.4 [US4] Ejecutar `uv run ruff check .` y `uv run ruff format --check .` y dejarlos **limpios** (FR-023)
-- [ ] T8.5 [US4] Ejecutar `uv run mypy --strict app/modules/` y dejarlo limpio (FR-024). **Advertencia**: pasará en vacío, porque `app/modules/` está vacío por FR-001. No es evidencia de que el código de esta spec esté verificado por tipos (D-009)
-- [ ] T8.6 [US4] Ejecutar `uv run pytest` y confirmar que los cuatro casos de humo pasan, y que la suite completa corre **sin red ni credenciales** (FR-025, SC-006)
-- [ ] T8.7 [US4] Verificar FR-026 sobre el ámbito acotado —`.specify/specs/`, `.specify/memory/`, `.github/instructions/`, `.github/prompts/`, `README.md`, `CLAUDE.md`—: todo en español, encabezados incluidos. Los artefactos de Spec Kit quedan **excluidos** (FR-026, SC-008)
-- [ ] T8.8 [US4] Recorrer [quickstart.md](./quickstart.md) desde cero y confirmar SC-001: el sistema levanta y responde en menos de 10 minutos
+- [X] T8.1 [US4] Crear `tests/__init__.py` y `tests/conftest.py` con la fixture de cliente `httpx.AsyncClient` sobre `ASGITransport` en memoria —sin levantar servidor ni abrir puerto— y una fixture que sustituya `get_session` vía `app.dependency_overrides`, con variantes de sesión sana y sesión que lanza excepción (D-010)
+- [X] T8.2 [US4] Escribir en `tests/test_smoke.py` los dos casos de salud de [contracts/health.md](./contracts/health.md): con sesión sana, `200` y `{"status":"ok","db":"ok"}`; con sesión que falla, `503` y `{"status":"error","db":"error"}`. **La prueba no debe tocar una base de datos real** o deja de ser humo y falla sin red (FR-025, D-010)
+- [X] T8.3 [US4] Añadir a `tests/test_smoke.py` los dos casos del tablero: `GET /` devuelve `200` con `Content-Type: text/html`, y el cuerpo contiene los marcadores de la sidebar y las tres tarjetas (FR-025). Depende de T8.2: mismo archivo
+- [X] T8.4 [US4] Ejecutar `uv run ruff check .` y `uv run ruff format --check .` y dejarlos **limpios** (FR-023)
+- [X] T8.5 [US4] Ejecutar `uv run mypy --strict app/modules/` y dejarlo limpio (FR-024). **Advertencia**: pasará en vacío, porque `app/modules/` está vacío por FR-001. No es evidencia de que el código de esta spec esté verificado por tipos (D-009)
+- [X] T8.6 [US4] Ejecutar `uv run pytest` y confirmar que los cuatro casos de humo pasan, y que la suite completa corre **sin red ni credenciales** (FR-025, SC-006)
+- [X] T8.7 [US4] Verificar FR-026 sobre el ámbito acotado —`.specify/specs/`, `.specify/memory/`, `.github/instructions/`, `.github/prompts/`, `README.md`, `CLAUDE.md`—: todo en español, encabezados incluidos. Los artefactos de Spec Kit quedan **excluidos** (FR-026, SC-008)
+- [X] T8.8 [US4] Recorrer [quickstart.md](./quickstart.md) desde cero y confirmar SC-001: el sistema levanta y responde en menos de 10 minutos
 
 **Punto de control**: US4 completa. Las cuatro puertas en verde y la spec 001 cerrada.
 

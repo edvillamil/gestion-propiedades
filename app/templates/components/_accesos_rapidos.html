@@ -1,0 +1,24 @@
+{#
+  Grid de accesos rápidos a acciones frecuentes (FR-020).
+
+  Contexto:
+    accesos — lista de dicts {etiqueta, icono, destino}. Si no se pasa, usa
+              un conjunto de demostración coherente con la navegación.
+
+  Cada acceso es un enlace (<a>), nunca un <div onclick> (FR-022).
+#}
+{% from "macros/icons.html" import icon %}
+{% set items = accesos | default([
+  {"etiqueta": "Nueva propiedad", "icono": "building-2", "destino": "#"},
+  {"etiqueta": "Nuevo inquilino", "icono": "users", "destino": "#"},
+  {"etiqueta": "Nuevo contrato", "icono": "file-text", "destino": "#"},
+  {"etiqueta": "Registrar pago", "icono": "wallet", "destino": "#"},
+]) %}
+<section class="accesos-rapidos" aria-label="Accesos rápidos">
+  {% for item in items %}
+    <a class="acceso-rapido" href="{{ item.destino }}">
+      <span class="acceso-rapido__icono">{{ icon(item.icono, size=24) }}</span>
+      <span class="acceso-rapido__etiqueta">{{ item.etiqueta }}</span>
+    </a>
+  {% endfor %}
+</section>

@@ -1,0 +1,57 @@
+{#
+  Navegación principal lateral (FR-020).
+
+  Contexto opcional:
+    seccion_activa — clave de la entrada activa (str). Marca aria-current.
+
+  La sidebar es fija en escritorio y se despliega como menú por debajo de
+  1024px (FR-021). El botón que la abre vive en el navbar.
+#}
+{% from "macros/icons.html" import icon %}
+{% set activa = seccion_activa | default("panel") %}
+{% set entradas = [
+  ("panel", "Panel", "layout-dashboard", "/"),
+  ("propiedades", "Propiedades", "building-2", "#"),
+  ("inquilinos", "Inquilinos", "users", "#"),
+  ("contratos", "Contratos", "file-text", "#"),
+  ("pagos", "Pagos", "wallet", "#"),
+  ("mantenimiento", "Mantenimiento", "wrench", "#"),
+] %}
+<aside class="sidebar" data-sidebar aria-label="Navegación principal">
+  <div class="sidebar__marca">
+    {{ icon("building-2", size=24, class="sidebar__logo") }}
+    <span class="sidebar__titulo">Realtor</span>
+    <button
+      type="button"
+      class="sidebar__cerrar"
+      data-cerrar-menu
+      aria-label="Cerrar menú"
+    >
+      {{ icon("x") }}
+    </button>
+  </div>
+
+  <nav class="sidebar__nav">
+    <ul>
+      {% for clave, etiqueta, ico, destino in entradas %}
+        <li>
+          <a
+            href="{{ destino }}"
+            class="sidebar__enlace {{ 'sidebar__enlace--activo' if clave == activa }}"
+            {% if clave == activa %}aria-current="page"{% endif %}
+          >
+            {{ icon(ico) }}
+            <span>{{ etiqueta }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <div class="sidebar__pie">
+    <a href="#" class="sidebar__enlace">
+      {{ icon("settings") }}
+      <span>Configuración</span>
+    </a>
+  </div>
+</aside>

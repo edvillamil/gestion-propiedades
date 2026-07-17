@@ -1,0 +1,49 @@
+{#
+  Layout base compartido (FR-019).
+
+  Composición: sidebar lateral fija + área de contenido principal + zona de
+  mensajes efímeros. Toda página completa extiende esta plantilla.
+
+  Recursos servidos desde /static, nunca desde CDN (FR-016): la hoja de estilos
+  propia y HTMX vendoreado.
+#}
+{% from "macros/icons.html" import icon %}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block titulo %}Realtor{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}" />
+    <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
+  </head>
+  <body>
+    {# Enlace de salto para navegación con teclado (FR-022). #}
+    <a href="#contenido-principal" class="solo-lectores">Saltar al contenido</a>
+
+    <div class="layout">
+      {% include "components/_sidebar.html" %}
+
+      {# Velo que acompaña a la sidebar desplegada en móvil. #}
+      <div class="velo" data-velo hidden></div>
+
+      <div class="contenido">
+        {% include "components/_navbar.html" %}
+
+        <main id="contenido-principal" class="contenido__principal">
+          {% block contenido %}{% endblock %}
+        </main>
+      </div>
+    </div>
+
+    {#
+      Destino de los mensajes flash. Los endpoints envían un parcial de alerta
+      con hx-swap-oob="true" apuntando a #flash-zone (patrón HTMX del proyecto).
+    #}
+    <div id="flash-zone" class="flash-zone" aria-live="polite" aria-atomic="true">
+      {% block flash %}{% endblock %}
+    </div>
+
+    <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  </body>
+</html>

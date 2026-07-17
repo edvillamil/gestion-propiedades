@@ -1,0 +1,38 @@
+{#
+  Banner de alerta / flash descartable, en 4 variantes (FR-020).
+
+  Contexto:
+    variante — "exito" | "advertencia" | "peligro" | "info" (str, requerido).
+    mensaje  — texto de la alerta (str, requerido).
+    titulo   — opcional, encabezado breve (str).
+    oob      — opcional, bool. Si es cierto, se inserta con hx-swap-oob en
+               #flash-zone (patrón HTMX del proyecto para flashes post-acción).
+
+  El icono se elige según la variante, del conjunto ya vendoreado.
+#}
+{% from "macros/icons.html" import icon %}
+{% set iconos = {
+  "exito": "check-circle-2",
+  "advertencia": "alert-triangle",
+  "peligro": "alert-circle",
+  "info": "info",
+} %}
+<div
+  class="alerta alerta--{{ variante }}"
+  role="alert"
+  {% if oob %}hx-swap-oob="beforeend:#flash-zone"{% endif %}
+>
+  <span class="alerta__icono">{{ icon(iconos[variante] | default("info")) }}</span>
+  <div class="alerta__cuerpo">
+    {% if titulo %}<p class="alerta__titulo">{{ titulo }}</p>{% endif %}
+    <p class="alerta__mensaje">{{ mensaje }}</p>
+  </div>
+  <button
+    type="button"
+    class="alerta__cerrar"
+    data-cerrar-alerta
+    aria-label="Cerrar alerta"
+  >
+    {{ icon("x", size=16) }}
+  </button>
+</div>

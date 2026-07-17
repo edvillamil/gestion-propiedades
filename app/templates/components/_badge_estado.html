@@ -1,0 +1,17 @@
+{#
+  Píldora con color por estado del dominio (FR-020).
+
+  Contexto:
+    texto    — etiqueta visible del estado (str, requerido).
+    variante — clave de color (str, requerido). El componente no conoce los
+               estados del dominio: recibe la variante ya resuelta por quien
+               lo invoca, para no acoplar el bootstrap a entidades que aún no
+               existen. Valores previstos por el sistema visual:
+               "exito" | "acento" | "advertencia" | "peligro" | "neutro".
+
+  El mapeo estado-de-dominio → variante lo hará cada feature al introducir su
+  Enum (spec 002 en adelante), nunca este componente.
+#}
+<span class="badge-estado badge-estado--{{ variante | default('neutro') }}">
+  {{ texto }}
+</span>

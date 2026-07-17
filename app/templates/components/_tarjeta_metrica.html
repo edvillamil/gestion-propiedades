@@ -1,0 +1,25 @@
+{#
+  Tarjeta de métrica: KPI con número grande, etiqueta, tendencia e icono
+  (FR-020).
+
+  Contexto:
+    etiqueta  — descripción de la métrica (str, requerido).
+    valor     — cifra a destacar, ya formateada (str, requerido).
+    icono     — nombre de icono del conjunto (str, requerido).
+    tendencia — opcional: dict {sentido: "sube"|"baja"|"neutro", texto: str}.
+
+  No calcula ni formatea nada: recibe el valor listo por contexto.
+#}
+{% from "macros/icons.html" import icon %}
+<article class="tarjeta-metrica">
+  <div class="tarjeta-metrica__icono">{{ icon(icono, size=24) }}</div>
+  <div class="tarjeta-metrica__cuerpo">
+    <p class="tarjeta-metrica__etiqueta">{{ etiqueta }}</p>
+    <p class="tarjeta-metrica__valor">{{ valor }}</p>
+    {% if tendencia %}
+      <p class="tarjeta-metrica__tendencia tarjeta-metrica__tendencia--{{ tendencia.sentido }}">
+        {{ tendencia.texto }}
+      </p>
+    {% endif %}
+  </div>
+</article>

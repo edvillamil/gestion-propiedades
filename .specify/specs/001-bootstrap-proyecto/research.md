@@ -498,3 +498,80 @@ aunque la base de datos esté caída — diagnosticar eso es la función de
   datos caída, violando el caso límite explícito de la spec.
 - **No precalentar y aceptar el arranque lento**: rechazada. Los 503 falsos no
   son cosméticos: son una falsa alarma accionable por automatismos.
+
+---
+
+## D-015: La conexión directa de Supabase es IPv6-only — usar el session pooler
+
+**Decisión**: **enmienda a D-003 y a las instrucciones de base de datos.** Las
+migraciones de Alembic NO usan la conexión directa `db.<ref>.supabase.co:5432`,
+sino el **session pooler**: el mismo host del pooler de runtime, en el puerto
+**5432**. `DATABASE_URL_DIRECT` debe apuntar ahí.
+
+**Qué falló**: `alembic upgrade head` murió con `socket.gaierror: getaddrinfo
+failed`. Diagnóstico por resolución de nombres:
+
+| Host | IPv4 | IPv6 |
+|---|---|---|
+| Pooler (`...pooler.supabase.com`) | ✅ `3.148.140.216` | — |
+| Directa (`db.<ref>.supabase.co`) | ❌ | solo `2600:1f16:...` |
+
+Desde 2024 Supabase sirve la conexión directa **solo por IPv6**. En una red
+IPv4 —la mayoría de entornos de desarrollo y muchos de CI— el host directo es
+sencillamente inalcanzable. La instrucción de base de datos del repositorio y
+D-003 asumen `db.<ref>.supabase.co:5432`, receta que hoy no funciona en IPv4.
+
+**Solución verificada**: el **session pooler** (host del pooler, puerto 5432)
+es IPv4 y soporta lo que Alembic necesita. Se probó ejecutando `CREATE TEMP
+TABLE` + `DROP` dentro de una transacción: OK contra PostgreSQL 17.6. Con esa
+URL, `alembic upgrade head` aplicó la baseline y `alembic current` devolvió la
+revisión; reaplicar no produjo cambios (SC-009 cumplido).
+
+Diferencia entre los tres endpoints de Supabase:
+
+| Endpoint | Puerto | Red | Uso |
+|---|---|---|---|
+| Transaction pooler | 6543 | IPv4 | Runtime (multiplexado, sin sesión estable) |
+| **Session pooler** | **5432** | **IPv4** | **Migraciones** (sesión estable, DDL) |
+| Conexión directa | 5432 | IPv6 | Inservible en IPv4 |
+
+El puerto 5432 es el mismo en el session pooler y en la conexión directa; lo
+que cambia es el **host**. El session pooler usa el host del pooler y el
+usuario con prefijo de proyecto (`postgres.<ref>`); la directa usa
+`db.<ref>.supabase.co` y usuario `postgres`.
+
+**Alternativas consideradas**:
+
+- **Add-on de IPv4 de Supabase**: rechazada. Es de pago y ata el proyecto a una
+  factura para algo que el session pooler resuelve gratis.
+- **Forzar IPv6 en la máquina**: rechazada. No es viable exigir IPv6 a cada
+  entorno de desarrollo y CI.
+
+---
+
+## D-016: La base de datos de Supabase no está vacía (riesgo para la spec 002)
+
+**Hallazgo, no decisión.** Tras aplicar la baseline, `public` contiene **5**
+tablas: `alembic_version` (creada por la baseline) y **cuatro preexistentes**
+—`User`, `Invoice`, `InvoiceItem`, `messages`— que **ya estaban** en la
+instancia de Supabase antes de esta spec. La baseline vacía no las creó (es
+`pass`); son residuos de otro uso de la misma instancia.
+
+**Por qué importa, y mucho, para la spec 002**: cuando la 002 ejecute `alembic
+revision --autogenerate`, Alembic comparará `Base.metadata` (que no conoce esas
+cuatro tablas) contra la base de datos (que las tiene) y, por defecto,
+**generará `op.drop_table()` para las cuatro**. Aplicar esa migración sin
+revisar destruiría datos ajenos.
+
+**Recomendación para la spec 002** (fuera del alcance de esta spec):
+
+- Añadir un hook `include_object` / `include_name` en `alembic/env.py` que
+  limite el autogenerate a las tablas del proyecto, o
+- Usar una instancia o esquema de Supabase limpio para Realtor, o
+- Como mínimo, **revisar siempre** la migración autogenerada antes de
+  aplicarla —algo que la instrucción de base de datos ya exige— con especial
+  atención a cualquier `drop_table`.
+
+Se deja registrado aquí porque el riesgo lo introduce el estado del entorno,
+no el código de esta spec, y quien trabaje la 002 debe conocerlo antes de
+tocar autogenerate.

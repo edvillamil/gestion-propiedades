@@ -12,9 +12,13 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Response, status
+from fastapi import Depends, FastAPI, Request, Response, status
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import __version__
 from app.config import settings
 from app.database import engine, get_session
+
+DIR_APP = Path(__file__).resolve().parent
+DIR_ESTATICOS = DIR_APP / "static"
+DIR_PLANTILLAS = DIR_APP / "templates"
+DIR_ICONOS = DIR_ESTATICOS / "icons"
 
 _ATRIBUTOS_ESTANDAR = frozenset(
     logging.LogRecord("", 0, "", 0, "", None, None).__dict__
@@ -132,11 +141,48 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     await engine.dispose()
 
 
+def _cargar_iconos() -> dict[str, str]:
+    """Lee los SVG de disco una sola vez, al importar el módulo.
+
+    Se precargan en memoria en vez de leerlos en cada render por dos motivos.
+    El primero es el Principio VII: leer del sistema de archivos dentro de una
+    petición sería I/O síncrono en la ruta de la petición. El segundo es que
+    son 13 archivos diminutos que no cambian en caliente, así que releerlos
+    sería puro desperdicio.
+    """
+    iconos = {
+        ruta.stem: ruta.read_text(encoding="utf-8") for ruta in DIR_ICONOS.glob("*.svg")
+    }
+    logger.info("iconos.cargados", extra={"total": len(iconos)})
+    return iconos
+
+
+ICONOS = _cargar_iconos()
+
+
+def leer_icono(nombre: str) -> str | None:
+    """Devuelve el SVG en línea de un icono, o ``None`` si no existe.
+
+    No lanza excepción a propósito: un icono ausente no debe tumbar la página
+    entera. La macro dibuja un marcador y este aviso deja rastro para
+    diagnosticarlo.
+    """
+    svg = ICONOS.get(nombre)
+    if svg is None:
+        logger.warning("icono.no_encontrado", extra={"nombre": nombre})
+    return svg
+
+
 app = FastAPI(
     title="Realtor",
     version=__version__,
     lifespan=lifespan,
 )
+
+app.mount("/static", StaticFiles(directory=DIR_ESTATICOS), name="static")
+
+plantillas = Jinja2Templates(directory=DIR_PLANTILLAS)
+plantillas.env.globals["leer_icono"] = leer_icono
 
 
 SesionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -172,3 +218,39 @@ async def salud(response: Response, session: SesionDep) -> SaludOut:
 
     logger.debug("salud.ok")
     return SaludOut(status="ok", db="ok")
+
+
+# Métricas de ejemplo del tablero (D-006). Son datos fijos: el tablero de la
+# spec 001 no consulta la base de datos. La spec 002 los reemplaza por datos
+# reales. Los tres iconos pertenecen al conjunto vendoreado (FR-017).
+METRICAS_DEMO = (
+    {
+        "etiqueta": "Propiedades activas",
+        "valor": "12",
+        "icono": "building-2",
+        "tendencia": None,
+    },
+    {"etiqueta": "Inquilinos", "valor": "28", "icono": "users", "tendencia": None},
+    {
+        "etiqueta": "Ingresos del mes",
+        "valor": "$24,500",
+        "icono": "wallet",
+        "tendencia": None,
+    },
+)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def tablero(request: Request) -> HTMLResponse:
+    """Renderiza el tablero de demostración.
+
+    No consulta la base de datos: la página debe renderizar aunque la base
+    esté caída, porque diagnosticar eso es tarea de ``/health``. Los datos son
+    de ejemplo (D-006).
+    """
+    logger.info("tablero.solicitado")
+    return plantillas.TemplateResponse(
+        request,
+        "dashboard.html",
+        {"metricas": METRICAS_DEMO},
+    )
