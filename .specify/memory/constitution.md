@@ -1,14 +1,28 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 -> 1.1.0
+- Version change: 1.1.0 -> 1.2.0
+- Motivo del bump: MINOR. Se añade un nuevo principio (VIII) que blinda los
+  tokens visuales canónicos. No redefine ni elimina principios existentes.
 - Principios modificados:
-	- Ninguno
+	- Ninguno redefinido.
 - Secciones agregadas:
-	- Método de Trabajo: bloque "Modo Interactivo de Preguntas"
+	- Principio VIII. Blindaje de Tokens Visuales (NO NEGOCIABLE)
 - Secciones eliminadas:
 	- Ninguna
+- Propagación a plantillas dependientes:
+	- ✅ .specify/templates/plan-template.md — su "Constitution Check" delega los
+	  gates a esta constitution de forma dinámica; recoge el Principio VIII sin
+	  cambios.
+	- ✅ .specify/templates/spec-template.md — se añadió la sección "Gobernanza de
+	  Tokens Visuales" (en español; el resto de la plantilla sigue en inglés por
+	  ser artefacto de la herramienta).
+	- ✅ .specify/templates/tasks-template.md — la categorización por historias de
+	  usuario admite tareas de cambio de tokens sin cambios estructurales.
+	- ✅ .github/instructions/frontend.instructions.md — se declaró explícitamente
+	  como fuente operativa y autoridad de los tokens visuales.
 - TODOs de seguimiento:
-	- Ninguno
+	- Implementación de la comprobación automatizada: pertenece al plan/tasks de
+	  la spec 002-blindar-tokens-visuales, no a esta constitution.
 -->
 
 # Realtor Constitution
@@ -113,6 +127,32 @@ o `repository.py` cuando la función toque I/O. Solo se permite `def` síncrono
 para **puro cómputo en memoria** (mapeos, cálculos, validaciones sin I/O). Las
 sesiones de base de datos DEBEN ser `AsyncSession`; los clientes HTTP DEBEN ser
 `httpx.AsyncClient` u otro cliente async equivalente.
+
+### VIII. Blindaje de Tokens Visuales (NO NEGOCIABLE)
+Los **tokens visuales canónicos** del sistema de diseño son un activo protegido.
+El catálogo lo forman exactamente **cinco familias**: color, espaciado, radio,
+sombra y tipografía. Las medidas de maquetación (anchos y altos de layout) NO
+forman parte del catálogo.
+
+La **fuente operativa y autoridad** de estos tokens es
+`.github/instructions/frontend.instructions.md`: ahí se definen su catálogo, sus
+nombres y sus valores. Todos los tokens se materializan en `:root` de
+`app/static/css/app.css` y NINGÚN componente fija esos valores por su cuenta;
+los consume siempre desde los tokens.
+
+Cualquier cambio a un token canónico —**modificar** su valor, **añadir** uno
+nuevo o **eliminar/renombrar** uno existente— DEBE cumplir las tres condiciones,
+sin excepción:
+
+1. Estar descrito en una `spec.md` aprobada.
+2. Rastrear a una **tarea explícita** en el `tasks.md` de esa spec.
+3. Actualizar, en el mismo cambio, la fuente operativa
+   (`frontend.instructions.md`) para mantenerla como catálogo vigente.
+
+Todo cambio de token que no cumpla las tres condiciones DEBE **rechazarse en
+revisión**. Este principio es la aplicación específica del Principio II
+(trazabilidad en `tasks.md`) al sistema de diseño: eleva un cambio silencioso de
+color, sombra, radio, espaciado o tipografía a un acto deliberado y autorizado.
 
 ---
 
@@ -261,11 +301,20 @@ documentarse con nueva versión semántica:
   principio existente.
 - **PATCH**: aclaraciones, redacción o correcciones no semánticas.
 
-Toda PR o revisión DEBE verificar el cumplimiento de los **siete principios
-(I al VII)** antes de aprobarse. Cualquier violación DEBE justificarse
+Toda PR o revisión DEBE verificar el cumplimiento de los **ocho principios
+(I al VIII)** antes de aprobarse. Cualquier violación DEBE justificarse
 explícitamente en la sección **Complexity Tracking** del `plan.md` de la
 iniciativa correspondiente; en ausencia de justificación, la PR DEBE
 rechazarse.
+
+---
+## Sistema Visual Canonico
+Para todo trabajo frontend, la definición canónica de tokens visuales vive en .github/instructions/frontend.instructions.md.
+La implementación en app.css DEBE respetar exactamente esa paleta y tokens.
+No se aceptan cambios implícitos de color por criterio estético durante implementación.
+Toda variación de tokens requiere spec aprobada, actualización de instrucciones y trazabilidad en tasks.md.
+El incumplimiento de esta regla invalida la implementación de la spec en revisión.
+
 
 ---
 
@@ -274,3 +323,8 @@ rechazarse.
 - **v1.1.0** — Agregado protocolo de Modo Interactivo de Preguntas en
   Método de Trabajo. Define formato, reglas de opciones y reglas de
   respuesta para speckit.specify, speckit.clarify y speckit.plan.
+- **v1.2.0** — Agregado el Principio VIII (Blindaje de Tokens Visuales):
+  declara `frontend.instructions.md` como fuente operativa de los tokens y
+  exige autorización explícita y trazabilidad en `tasks.md` para cualquier
+  cambio de color, espaciado, radio, sombra o tipografía. Implementa la spec
+  002-blindar-tokens-visuales.

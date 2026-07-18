@@ -55,6 +55,18 @@ Estructura visual:
 
 ## 4. Sistema de diseño (tokens)
 
+> **Fuente operativa y autoridad de los tokens visuales.** Este archivo —y en
+> concreto esta sección— es la **fuente operativa** del catálogo de tokens
+> visuales de Realtor: define qué tokens existen, sus nombres y sus valores.
+> Cualquier duda sobre un token se resuelve aquí. El Principio VIII de la
+> constitution (`.specify/memory/constitution.md`) **blinda** este catálogo:
+> modificar, añadir o eliminar un token de las cinco familias protegidas
+> (color, espaciado, radio, sombra, tipografía) exige autorización en una
+> `spec.md` aprobada, trazabilidad a una tarea de su `tasks.md` y la
+> actualización de este archivo en el mismo cambio. Un cambio de token que no
+> cumpla esas condiciones DEBE rechazarse en revisión. Las medidas de
+> maquetación (anchos y altos de layout) NO forman parte de este catálogo.
+
 Todos los valores visuales se consumen vía variables CSS declaradas en
 `:root` de `app/static/css/app.css`. NUNCA hardcodear colores, espaciados,
 radios o sombras en componentes.
@@ -95,7 +107,17 @@ radios o sombras en componentes.
 - Escala: h1 28px / h2 22px / h3 18px / body 15px / caption 13px.
 - Pesos: 400, 500 (medio), 600 (semibold para títulos y acciones).
 
-### Valores concretos sugeridos para `:root`
+### Valores concretos obligatorios para `:root` del proyecto
+
+Los siguientes tokens son canónicos y DEBEN mantenerse exactamente en `app/static/css/app.css`.
+No se permite sustituir la paleta por variantes “equivalentes”, reinterpretaciones estéticas ni cambios implícitos durante la implementación.
+
+Cualquier cambio de token visual requiere, según el Principio VIII de la
+constitution (tres condiciones):
+1. estar descrito en una `spec.md` aprobada,
+2. rastrear a una tarea explícita en el `tasks.md` de esa spec,
+3. actualización explícita de este archivo (la fuente operativa) en el mismo
+   cambio.
 
 ```css
 :root {
@@ -109,6 +131,7 @@ radios o sombras en componentes.
   --color-warning: #f59e0b;
   --color-danger: #ef4444;
   --color-info: #3b82f6;
+  --color-text-inverse: #ffffff; /* Texto sobre superficies de color (badges). */
 
   --space-1: 4px;  --space-2: 8px;   --space-3: 12px;
   --space-4: 16px; --space-6: 24px;  --space-8: 32px;

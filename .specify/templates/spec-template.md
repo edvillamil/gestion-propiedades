@@ -97,6 +97,8 @@
 
 - **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
 - **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **FR-UI-001**: Si la feature toca frontend, el sistema DEBE mantener los tokens y hex canónicos definidos en .github/instructions/frontend.instructions.md.
+- **FR-UI-002**: El sistema NO DEBE introducir paletas alternativas ni reemplazos de tokens visuales sin una spec explícita de diseño.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -116,6 +118,8 @@
 - **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
 - **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
 - **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-UI-001**: Verificación estática confirma coincidencia exacta entre los tokens de app.css y la paleta canónica definida en .github/instructions/frontend.instructions.md.
+- **SC-UI-002**: Revisión de tasks.md muestra trazabilidad explícita para cualquier cambio visual autorizado.
 
 ## Assumptions
 
@@ -129,3 +133,32 @@
 - [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
 - [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
 - [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+
+## Gobernanza de Tokens Visuales
+
+<!--
+  ACCIÓN REQUERIDA: Rellena esta sección solo si la feature toca la apariencia.
+  Los tokens visuales canónicos (color, espaciado, radio, sombra, tipografía)
+  están BLINDADOS por el Principio VIII de la constitution. No se cambian a la
+  ligera. Esta sección en español es intencional: aplica la regla de idioma del
+  proyecto (Principio VI) al contenido que sí redacta el equipo.
+-->
+
+**¿Esta feature modifica algún token visual canónico?** (color, espaciado,
+radio, sombra o tipografía)
+
+- [ ] **No.** La feature solo consume tokens existentes; nada que autorizar.
+- [ ] **Sí.** Entonces, por el Principio VIII de la constitution, esta spec DEBE:
+  - Declarar aquí, de forma explícita, qué token(s) cambian y de qué valor a qué
+    valor (o el alta/baja propuesta).
+  - Justificar por qué el cambio es necesario.
+  - Comprometer una tarea en `tasks.md` que actualice la **fuente operativa**
+    (`.github/instructions/frontend.instructions.md`) en el mismo cambio.
+  - Dejar la comprobación de integridad de tokens en verde tras el cambio.
+
+> La fuente operativa y autoridad del catálogo de tokens es
+> `.github/instructions/frontend.instructions.md`. La regla global que exige
+> autorización y trazabilidad vive en `.specify/memory/constitution.md`
+> (Principio VIII). Un cambio de token sin traza a una tarea DEBE rechazarse en
+> revisión. Las medidas de maquetación (anchos y altos de layout) quedan fuera
+> de este catálogo.
