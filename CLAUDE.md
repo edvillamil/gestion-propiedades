@@ -2,14 +2,14 @@
 Para contexto sobre tecnologías, estructura del proyecto, comandos de shell y
 demás información relevante, lee el plan vigente:
 
-**Spec activa**: `.specify/specs/002-blindar-tokens-visuales/`
+**Spec activa**: `.specify/specs/003-redisenar-home/`
 
-- [plan.md](.specify/specs/002-blindar-tokens-visuales/plan.md) — contexto técnico, chequeo de constitución y orden de implementación
-- [spec.md](.specify/specs/002-blindar-tokens-visuales/spec.md) — requisitos, criterios de éxito y clarificaciones
-- [research.md](.specify/specs/002-blindar-tokens-visuales/research.md) — decisiones técnicas D-001 a D-007
-- [quickstart.md](.specify/specs/002-blindar-tokens-visuales/quickstart.md) — cómo correr la comprobación y autorizar un cambio de token
+- [plan.md](.specify/specs/003-redisenar-home/plan.md) — contexto técnico, chequeo de constitución y orden de implementación
+- [spec.md](.specify/specs/003-redisenar-home/spec.md) — requisitos, criterios de éxito, clarificaciones y sección VTG
+- [research.md](.specify/specs/003-redisenar-home/research.md) — decisiones técnicas D-001 a D-006
+- [quickstart.md](.specify/specs/003-redisenar-home/quickstart.md) — cómo ver y verificar la Home rediseñada
 
-**Spec anterior**: `.specify/specs/001-bootstrap-proyecto/` (bootstrap del sistema, completa).
+**Specs anteriores**: `001-bootstrap-proyecto` (bootstrap, completa) y `002-blindar-tokens-visuales` (blindaje de tokens, completa).
 
 El documento rector es [.specify/memory/constitution.md](.specify/memory/constitution.md) (v1.2.0)
 y tiene precedencia sobre cualquier otra práctica. Las specs viven en

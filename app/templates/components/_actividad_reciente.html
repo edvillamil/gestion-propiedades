@@ -1,0 +1,35 @@
+{#
+  Bloque de actividad reciente (FR-004a).
+
+  Contexto:
+    actividad — colección de dicts {icono, texto, tiempo}. Si viene vacía, se
+                renderiza el estado vacío.
+
+  Dos estados (FR-003a):
+    - normal: lista de eventos (icono + texto + marca de tiempo relativa).
+    - vacío: icono `info` + mensaje + llamada a la acción.
+
+  Solo consume tokens de :root e iconos del conjunto vendoreado (cero altas).
+#}
+{% from "macros/icons.html" import icon %}
+<section class="actividad" aria-labelledby="titulo-actividad">
+  <h2 id="titulo-actividad" class="actividad__titulo">Actividad reciente</h2>
+
+  {% if actividad %}
+    <ul class="actividad__lista">
+      {% for evento in actividad %}
+        <li class="actividad__item">
+          <span class="actividad__icono">{{ icon(evento.icono) }}</span>
+          <span class="actividad__texto">{{ evento.texto }}</span>
+          <span class="actividad__tiempo texto-muted">{{ evento.tiempo }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="actividad__vacio" data-estado-vacio>
+      <span class="actividad__vacio-icono">{{ icon("info", size=24) }}</span>
+      <p class="actividad__vacio-mensaje">Aún no hay actividad reciente.</p>
+      <a class="actividad__vacio-cta" href="#">Registrar la primera</a>
+    </div>
+  {% endif %}
+</section>

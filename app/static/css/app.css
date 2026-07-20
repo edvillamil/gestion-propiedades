@@ -191,23 +191,29 @@ h3 {
   background-color: rgba(0, 0, 0, 0.4);
 }
 
-/* Panel (tablero): cabecera, grilla de métricas y secciones. */
-.panel__cabecera {
-  margin-bottom: var(--space-8);
+/* Home (portada): bienvenida, grilla de métricas y secciones. */
+.home__bienvenida {
+  margin-bottom: var(--space-12);
 }
 
-.panel__metricas {
+/* La cabecera destaca por tamaño (h1) y respiro; la jerarquía sale de tokens
+   existentes, no de sombras o colores nuevos (D-005). */
+.home__subtitulo {
+  margin-top: var(--space-2);
+}
+
+.home__metricas {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-4);
   margin-bottom: var(--space-12);
 }
 
-.panel__seccion {
-  margin-bottom: var(--space-8);
+.home__seccion {
+  margin-bottom: var(--space-12);
 }
 
-.panel__subtitulo {
+.home__subtitulo-seccion {
   margin-bottom: var(--space-4);
 }
 
@@ -565,6 +571,74 @@ h3 {
   border-style: dashed;
 }
 
+/* --- Actividad reciente (spec 003) --- */
+
+.actividad {
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.actividad__titulo {
+  margin-bottom: var(--space-4);
+}
+
+.actividad__lista {
+  display: flex;
+  flex-direction: column;
+}
+
+.actividad__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.actividad__item:last-child {
+  border-bottom: none;
+}
+
+.actividad__icono {
+  display: flex;
+  color: var(--color-accent);
+}
+
+.actividad__texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.actividad__tiempo {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Estado vacío: icono, mensaje y CTA centrados. */
+.actividad__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+}
+
+.actividad__vacio-icono {
+  color: var(--color-text-muted);
+}
+
+.actividad__vacio-mensaje {
+  color: var(--color-text-muted);
+}
+
+.actividad__vacio-cta {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
 /* ============ 6. Utilidades ============ */
 
 .oculto {
@@ -616,7 +690,7 @@ h3 {
   }
 
   /* En el rango tablet las tres tarjetas refluyen a dos columnas. */
-  .panel__metricas {
+  .home__metricas {
     grid-template-columns: repeat(2, 1fr);
   }
 }
@@ -629,7 +703,7 @@ h3 {
   }
 
   /* Las tarjetas de métrica pasan a una sola columna (FR-021). */
-  .panel__metricas {
+  .home__metricas {
     grid-template-columns: 1fr;
   }
 }

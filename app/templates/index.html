@@ -1,0 +1,48 @@
+{#
+  Home rediseñada (spec 003).
+
+  Portada de cuatro bloques jerarquizados, en orden (FR-001):
+    1. Cabecera de bienvenida (inline, h1 + subtítulo).
+    2. Métricas (3 tarjetas).
+    3. Accesos rápidos.
+    4. Actividad reciente (lista + estado vacío).
+
+  Datos de EJEMPLO fijos, sin consulta a base de datos: la Home renderiza aunque
+  la base esté caída (FR-003). Solo consume tokens e iconos existentes: cero
+  altas (VTG). Un único h1 en toda la página (FR-011).
+#}
+{% extends "base.html" %}
+
+{% block titulo %}Inicio · Realtor{% endblock %}
+
+{% block contenido %}
+  <div class="home">
+    {# Bloque 1 — Cabecera de bienvenida (inline). #}
+    <header class="home__bienvenida">
+      <h1 class="home__titulo">Bienvenido a Realtor</h1>
+      <p class="home__subtitulo texto-muted">
+        Un vistazo rápido a tu actividad inmobiliaria.
+      </p>
+    </header>
+
+    {# Bloque 2 — Métricas (3 tarjetas de métrica). #}
+    <section class="home__metricas" aria-label="Métricas">
+      {% for m in metricas %}
+        {% with etiqueta=m.etiqueta, valor=m.valor, icono=m.icono, tendencia=m.tendencia %}
+          {% include "components/_tarjeta_metrica.html" %}
+        {% endwith %}
+      {% endfor %}
+    </section>
+
+    {# Bloque 3 — Accesos rápidos. #}
+    <section class="home__seccion" aria-labelledby="titulo-accesos">
+      <h2 id="titulo-accesos" class="home__subtitulo-seccion">Accesos rápidos</h2>
+      {% include "components/_accesos_rapidos.html" %}
+    </section>
+
+    {# Bloque 4 — Actividad reciente (lista o estado vacío). #}
+    <div class="home__seccion">
+      {% include "components/_actividad_reciente.html" %}
+    </div>
+  </div>
+{% endblock %}

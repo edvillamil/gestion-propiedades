@@ -220,9 +220,9 @@ async def salud(response: Response, session: SesionDep) -> SaludOut:
     return SaludOut(status="ok", db="ok")
 
 
-# Métricas de ejemplo del tablero (D-006). Son datos fijos: el tablero de la
-# spec 001 no consulta la base de datos. La spec 002 los reemplaza por datos
-# reales. Los tres iconos pertenecen al conjunto vendoreado (FR-017).
+# Métricas de ejemplo del tablero (D-006). Son datos fijos: la Home no consulta
+# la base de datos. Un módulo de dominio futuro los reemplazará por datos reales.
+# Los tres iconos pertenecen al conjunto vendoreado (FR-017).
 METRICAS_DEMO = (
     {
         "etiqueta": "Propiedades activas",
@@ -239,18 +239,27 @@ METRICAS_DEMO = (
     },
 )
 
+# Actividad reciente de ejemplo de la Home (spec 003, D-004). Datos fijos, sin
+# base de datos; la marca de tiempo es texto literal, no un cálculo. Los iconos
+# pertenecen al conjunto vendoreado (cero altas de icono).
+ACTIVIDAD_DEMO = (
+    {"icono": "users", "texto": "Nuevo inquilino registrado", "tiempo": "hace 2 horas"},
+    {"icono": "wallet", "texto": "Pago mensual recibido", "tiempo": "ayer"},
+    {"icono": "file-text", "texto": "Contrato firmado", "tiempo": "hace 3 días"},
+)
+
 
 @app.get("/", response_class=HTMLResponse)
-async def tablero(request: Request) -> HTMLResponse:
-    """Renderiza el tablero de demostración.
+async def home(request: Request) -> HTMLResponse:
+    """Renderiza la Home rediseñada (spec 003).
 
     No consulta la base de datos: la página debe renderizar aunque la base
     esté caída, porque diagnosticar eso es tarea de ``/health``. Los datos son
-    de ejemplo (D-006).
+    de ejemplo (D-004).
     """
-    logger.info("tablero.solicitado")
+    logger.info("home.solicitada")
     return plantillas.TemplateResponse(
         request,
-        "dashboard.html",
-        {"metricas": METRICAS_DEMO},
+        "index.html",
+        {"metricas": METRICAS_DEMO, "actividad": ACTIVIDAD_DEMO},
     )

@@ -59,16 +59,65 @@ async def test_tablero_devuelve_html(
     assert respuesta.headers["content-type"].startswith("text/html")
 
 
-async def test_tablero_renderiza_sidebar_y_tres_tarjetas(
+async def test_home_renderiza_sidebar_y_tres_tarjetas(
     cliente_db_sana: Callable[[], AsyncClient],
 ) -> None:
-    """El tablero incluye la navegación lateral y exactamente 3 tarjetas."""
+    """La Home incluye la navegación lateral y exactamente 3 tarjetas.
+
+    Marcadores que la spec 003 (FR-001b) exige preservar tras el rediseño.
+    """
     async with cliente_db_sana() as cliente:
         respuesta = await cliente.get("/")
 
     cuerpo = respuesta.text
     assert 'class="sidebar"' in cuerpo
     assert cuerpo.count("tarjeta-metrica__valor") == 3
-    # Los valores de ejemplo de D-006 están presentes.
+    # Los valores de ejemplo están presentes.
     assert "12" in cuerpo
     assert "$24,500" in cuerpo
+
+
+async def test_home_renderiza_los_cuatro_bloques(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """La Home rediseñada presenta los cuatro bloques y un único h1 (SC-001, SC-006)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get("/")
+
+    cuerpo = respuesta.text
+    # Bloque 1: cabecera de bienvenida, con el único h1 de la página.
+    assert cuerpo.count("<h1") == 1
+    assert "home__bienvenida" in cuerpo
+    # Bloque 2: métricas. Bloque 3: accesos. Bloque 4: actividad reciente.
+    assert "home__metricas" in cuerpo
+    assert "titulo-accesos" in cuerpo
+    assert 'class="actividad"' in cuerpo
+
+
+async def test_home_actividad_estado_normal(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """Con actividad de ejemplo, la Home muestra las filas (FR-003a)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get("/")
+
+    cuerpo = respuesta.text
+    assert cuerpo.count("actividad__item") == 3
+    assert "Nuevo inquilino registrado" in cuerpo
+    assert "data-estado-vacio" not in cuerpo
+
+
+async def test_actividad_estado_vacio() -> None:
+    """Con la colección vacía, el componente muestra el estado vacío (FR-003a).
+
+    Se renderiza el componente en aislado con una lista vacía; no requiere
+    servidor ni base de datos.
+    """
+    from app.main import plantillas
+
+    componente = plantillas.env.get_template("components/_actividad_reciente.html")
+    cuerpo = componente.render(actividad=[])
+
+    assert "data-estado-vacio" in cuerpo
+    assert "actividad__item" not in cuerpo
+    assert "actividad__vacio-cta" in cuerpo
