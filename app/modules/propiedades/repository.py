@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.propiedades.models import Propiedad
+from app.modules.propiedades.models import EstadoPropiedad, Propiedad
 
 
 async def listar(sesion: AsyncSession) -> Sequence[Propiedad]:
@@ -23,6 +23,18 @@ async def contar(sesion: AsyncSession) -> int:
     """Cuenta las propiedades existentes."""
     total = await sesion.scalar(select(func.count()).select_from(Propiedad))
     return total or 0
+
+
+async def contar_por_estado(sesion: AsyncSession) -> dict[EstadoPropiedad, int]:
+    """Cuenta las propiedades agrupadas por estado, en una sola consulta.
+
+    Devuelve un dict con el conteo de cada estado presente. Los estados sin
+    filas no aparecen en el resultado; el consumidor asume 0.
+    """
+    resultado = await sesion.execute(
+        select(Propiedad.estado, func.count()).group_by(Propiedad.estado)
+    )
+    return {estado: total for estado, total in resultado.all()}
 
 
 async def obtener_por_identidad(

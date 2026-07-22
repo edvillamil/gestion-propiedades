@@ -65,7 +65,15 @@ class Propiedad(Base):
     banos: Mapped[int] = mapped_column(Integer, nullable=False)
     area: Mapped[int] = mapped_column(Integer, nullable=False)
     estado: Mapped[EstadoPropiedad] = mapped_column(
-        Enum(EstadoPropiedad, name="estado_propiedad"),
+        # ``values_callable`` mapea por el *valor* del enum (minúsculas), que es
+        # lo que el tipo PostgreSQL ``estado_propiedad`` y el seed almacenan.
+        # Sin él, SQLAlchemy leería/escribiría por el *nombre* del miembro
+        # (mayúsculas) y fallaría al materializar filas del catálogo.
+        Enum(
+            EstadoPropiedad,
+            name="estado_propiedad",
+            values_callable=lambda enum: [miembro.value for miembro in enum],
+        ),
         nullable=False,
     )
     imagen: Mapped[str] = mapped_column(String(500), nullable=False)

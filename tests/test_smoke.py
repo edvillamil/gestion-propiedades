@@ -59,22 +59,23 @@ async def test_tablero_devuelve_html(
     assert respuesta.headers["content-type"].startswith("text/html")
 
 
-async def test_home_renderiza_sidebar_y_tres_tarjetas(
+async def test_home_renderiza_sidebar_y_cuatro_tarjetas(
     cliente_db_sana: Callable[[], AsyncClient],
 ) -> None:
-    """La Home incluye la navegación lateral y exactamente 3 tarjetas.
+    """La Home incluye la navegación lateral y exactamente 4 tarjetas.
 
-    Marcadores que la spec 003 (FR-001b) exige preservar tras el rediseño.
+    La spec 003 (FR-001b) exige preservar estos marcadores; la spec 005 fija en
+    **4** el número de tarjetas de métrica (D-006, FR-003).
     """
     async with cliente_db_sana() as cliente:
         respuesta = await cliente.get("/")
 
     cuerpo = respuesta.text
     assert 'class="sidebar"' in cuerpo
-    assert cuerpo.count("tarjeta-metrica__valor") == 3
-    # Los valores de ejemplo están presentes.
-    assert "12" in cuerpo
-    assert "$24,500" in cuerpo
+    assert cuerpo.count("tarjeta-metrica__valor") == 4
+    # Las métricas no operativas se muestran; ya no hay valores mock hardcodeados.
+    assert "No disponible" in cuerpo
+    assert "$24,500" not in cuerpo
 
 
 async def test_home_renderiza_los_cuatro_bloques(
@@ -92,6 +93,40 @@ async def test_home_renderiza_los_cuatro_bloques(
     assert "home__metricas" in cuerpo
     assert "titulo-accesos" in cuerpo
     assert 'class="actividad"' in cuerpo
+
+
+async def test_home_muestra_conteos_reales(
+    cliente_db_con_conteos: Callable[[], AsyncClient],
+) -> None:
+    """Disponibles/Rentadas renderizan los conteos reales inyectados (SC-002)."""
+    async with cliente_db_con_conteos() as cliente:
+        respuesta = await cliente.get("/")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert cuerpo.count("tarjeta-metrica__valor") == 4
+    assert "Disponibles" in cuerpo
+    assert "Rentadas" in cuerpo
+    # Los conteos conocidos (7 y 3) aparecen como valor de las tarjetas.
+    assert '<p class="tarjeta-metrica__valor">7</p>' in cuerpo
+    assert '<p class="tarjeta-metrica__valor">3</p>' in cuerpo
+
+
+async def test_home_degrada_con_base_caida(
+    cliente_db_caida: Callable[[], AsyncClient],
+) -> None:
+    """Con la base caída, la Home responde 200 y degrada, sin romper (FR-009)."""
+    async with cliente_db_caida() as cliente:
+        respuesta = await cliente.get("/")
+
+    cuerpo = respuesta.text
+    # La página no rompe: responde 200 aunque la consulta falle.
+    assert respuesta.status_code == 200
+    # Disponibles/Rentadas degradan a «No disponible», nunca a un error o traza.
+    assert "No disponible" in cuerpo
+    assert "traceback" not in cuerpo.lower()
+    assert "Disponibles" in cuerpo
+    assert "Rentadas" in cuerpo
 
 
 async def test_home_actividad_estado_normal(

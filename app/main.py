@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import __version__
 from app.config import settings
 from app.database import engine, get_session
+from app.modules.dashboard import service as dashboard
 
 DIR_APP = Path(__file__).resolve().parent
 DIR_ESTATICOS = DIR_APP / "static"
@@ -220,25 +221,6 @@ async def salud(response: Response, session: SesionDep) -> SaludOut:
     return SaludOut(status="ok", db="ok")
 
 
-# Métricas de ejemplo del tablero (D-006). Son datos fijos: la Home no consulta
-# la base de datos. Un módulo de dominio futuro los reemplazará por datos reales.
-# Los tres iconos pertenecen al conjunto vendoreado (FR-017).
-METRICAS_DEMO = (
-    {
-        "etiqueta": "Propiedades activas",
-        "valor": "12",
-        "icono": "building-2",
-        "tendencia": None,
-    },
-    {"etiqueta": "Inquilinos", "valor": "28", "icono": "users", "tendencia": None},
-    {
-        "etiqueta": "Ingresos del mes",
-        "valor": "$24,500",
-        "icono": "wallet",
-        "tendencia": None,
-    },
-)
-
 # Actividad reciente de ejemplo de la Home (spec 003, D-004). Datos fijos, sin
 # base de datos; la marca de tiempo es texto literal, no un cálculo. Los iconos
 # pertenecen al conjunto vendoreado (cero altas de icono).
@@ -250,16 +232,18 @@ ACTIVIDAD_DEMO = (
 
 
 @app.get("/", response_class=HTMLResponse)
-async def home(request: Request) -> HTMLResponse:
-    """Renderiza la Home rediseñada (spec 003).
+async def home(request: Request, session: SesionDep) -> HTMLResponse:
+    """Renderiza la Home con métricas reales de propiedades (spec 005).
 
-    No consulta la base de datos: la página debe renderizar aunque la base
-    esté caída, porque diagnosticar eso es tarea de ``/health``. Los datos son
-    de ejemplo (D-004).
+    Las tarjetas Disponibles/Rentadas muestran conteos reales por estado; el
+    servicio de dashboard los compone. La página nunca rompe: si la base está
+    caída, esas métricas degradan a «No disponible» y la Home responde igual
+    (FR-009). La actividad reciente sigue siendo de ejemplo (D-004).
     """
     logger.info("home.solicitada")
+    metricas = await dashboard.obtener_metricas(session)
     return plantillas.TemplateResponse(
         request,
         "index.html",
-        {"metricas": METRICAS_DEMO, "actividad": ACTIVIDAD_DEMO},
+        {"metricas": metricas, "actividad": ACTIVIDAD_DEMO},
     )

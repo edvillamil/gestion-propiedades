@@ -7,28 +7,51 @@ sin levantar servidor ni abrir puerto, mediante ``httpx.AsyncClient`` sobre
 (D-010).
 """
 
-from collections.abc import AsyncGenerator, Callable, Generator
+from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.database import get_session
 from app.main import app
+from app.modules.propiedades.models import EstadoPropiedad
+
+
+class _ResultadoFalso:
+    """Resultado mínimo: solo expone ``all()`` con las filas dadas.
+
+    Cubre lo que ``contar_por_estado`` necesita del objeto ``Result`` sin
+    depender de SQLAlchemy. ``/health`` ignora el valor de retorno de
+    ``execute``, así que este resultado le es transparente.
+    """
+
+    def __init__(self, filas: Sequence[tuple[EstadoPropiedad, int]]) -> None:
+        self._filas = filas
+
+    def all(self) -> Sequence[tuple[EstadoPropiedad, int]]:
+        return self._filas
 
 
 class _SesionFalsa:
     """Sesión mínima que simula el resultado de ``session.execute``.
 
     Si ``excepcion`` se define, ``execute`` la lanza; así se ejerce la rama de
-    fallo de ``/health`` sin una base de datos real.
+    fallo de ``/health`` y la degradación del dashboard sin una base real. En
+    otro caso devuelve ``filas`` (conteos por estado) como resultado.
     """
 
-    def __init__(self, excepcion: Exception | None = None) -> None:
+    def __init__(
+        self,
+        excepcion: Exception | None = None,
+        filas: Sequence[tuple[EstadoPropiedad, int]] = (),
+    ) -> None:
         self._excepcion = excepcion
+        self._filas = filas
 
-    async def execute(self, *args: object, **kwargs: object) -> None:
+    async def execute(self, *args: object, **kwargs: object) -> _ResultadoFalso:
         if self._excepcion is not None:
             raise self._excepcion
+        return _ResultadoFalso(self._filas)
 
 
 def _override_con(sesion: _SesionFalsa) -> Callable[[], AsyncGenerator[_SesionFalsa]]:
@@ -58,6 +81,26 @@ def cliente_db_caida() -> Callable[[], AsyncClient]:
     def _crear() -> AsyncClient:
         excepcion = ConnectionError("base de datos inaccesible")
         app.dependency_overrides[get_session] = _override_con(_SesionFalsa(excepcion))
+        return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+    return _crear
+
+
+# Conteos conocidos por estado para el render de la Home con datos reales
+# (spec 005): 7 disponibles y 3 rentadas. El servicio de dashboard los compone.
+_CONTEOS_DEMO: tuple[tuple[EstadoPropiedad, int], ...] = (
+    (EstadoPropiedad.DISPONIBLE, 7),
+    (EstadoPropiedad.RENTADA, 3),
+)
+
+
+@pytest.fixture
+def cliente_db_con_conteos() -> Callable[[], AsyncClient]:
+    """Cliente cuya base devuelve conteos conocidos por estado (7 y 3)."""
+
+    def _crear() -> AsyncClient:
+        sesion = _SesionFalsa(filas=_CONTEOS_DEMO)
+        app.dependency_overrides[get_session] = _override_con(sesion)
         return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
     return _crear

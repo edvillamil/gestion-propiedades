@@ -148,3 +148,18 @@ async def test_timestamps_son_timestamptz(sesion_bd: AsyncSession) -> None:
     mapa = {nombre: tipo for nombre, tipo in tipos}
     assert mapa["created_at"] == "timestamp with time zone"
     assert mapa["updated_at"] == "timestamp with time zone"
+
+
+async def test_contar_por_estado_coincide_con_count(sesion_bd: AsyncSession) -> None:
+    """`contar_por_estado` coincide con el COUNT real por estado (SC-002, spec 005)."""
+    from app.modules.propiedades import repository
+    from app.modules.propiedades.models import EstadoPropiedad
+
+    conteos = await repository.contar_por_estado(sesion_bd)
+
+    for estado in EstadoPropiedad:
+        esperado = await sesion_bd.scalar(
+            text("SELECT count(*) FROM propiedades WHERE estado = :e"),
+            {"e": estado.value},
+        )
+        assert conteos.get(estado, 0) == esperado
