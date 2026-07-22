@@ -17,6 +17,10 @@ from alembic import context
 from app.config import settings
 from app.database import Base
 
+# Importar los modelos del dominio registra sus tablas en Base.metadata, para que
+# autogenerate las conozca (D-002). El import es por efecto secundario.
+from app.modules.propiedades import models as _propiedades_models  # noqa: E402,F401
+
 # Objeto de configuración de Alembic; da acceso a los valores de alembic.ini.
 config = context.config
 
@@ -30,6 +34,19 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def include_object(object, name, type_, reflected, compare_to):  # noqa: A002
+    """Limita autogenerate a las tablas declaradas por el proyecto.
+
+    La instancia de Supabase contiene tablas ajenas preexistentes (User,
+    Invoice, InvoiceItem, messages; ver D-016 de la spec 001). Sin este filtro,
+    ``--autogenerate`` generaría ``drop_table`` para ellas. Ignorar toda tabla
+    reflejada que no esté en el metadata del proyecto las protege.
+    """
+    if type_ == "table" and reflected and name not in target_metadata.tables:
+        return False
+    return True
+
+
 def run_migrations_offline() -> None:
     """Ejecuta las migraciones en modo 'offline'.
 
@@ -41,6 +58,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -49,7 +67,11 @@ def run_migrations_offline() -> None:
 
 def do_run_migrations(connection: Connection) -> None:
     """Configura el contexto sobre una conexión viva y aplica las migraciones."""
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=include_object,
+    )
 
     with context.begin_transaction():
         context.run_migrations()
