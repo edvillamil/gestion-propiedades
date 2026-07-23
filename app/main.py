@@ -27,6 +27,7 @@ from app import __version__
 from app.config import settings
 from app.database import engine, get_session
 from app.modules.dashboard import service as dashboard
+from app.modules.propiedades import service as propiedades
 
 DIR_APP = Path(__file__).resolve().parent
 DIR_ESTATICOS = DIR_APP / "static"
@@ -246,4 +247,22 @@ async def home(request: Request, session: SesionDep) -> HTMLResponse:
         request,
         "index.html",
         {"metricas": metricas, "actividad": ACTIVIDAD_DEMO},
+    )
+
+
+@app.get("/propiedades", response_class=HTMLResponse)
+async def pagina_propiedades(request: Request, session: SesionDep) -> HTMLResponse:
+    """Renderiza la página de propiedades en cards con datos reales (spec 006).
+
+    Consulta las propiedades reales vía el servicio del dominio (que a su vez usa
+    el repositorio) y las proyecta a cards listas para pintar. La plantilla solo
+    interpola; el formateo y el mapeo de estado ya vienen resueltos. Marca la
+    entrada «Propiedades» del sidebar como activa vía ``seccion_activa``.
+    """
+    logger.info("propiedades.solicitada")
+    tarjetas = await propiedades.listar_para_cards(session)
+    return plantillas.TemplateResponse(
+        request,
+        "propiedades.html",
+        {"propiedades": tarjetas, "seccion_activa": "propiedades"},
     )

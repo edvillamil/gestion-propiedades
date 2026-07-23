@@ -26,6 +26,7 @@ from sqlalchemy.pool import NullPool
 
 from app.config import settings
 from app.modules.propiedades.models import EstadoPropiedad
+from app.modules.propiedades.schemas import PropiedadOut
 from app.modules.propiedades.service import validar_estado
 
 _RAIZ = Path(__file__).resolve().parents[4]
@@ -163,3 +164,79 @@ async def test_contar_por_estado_coincide_con_count(sesion_bd: AsyncSession) -> 
             {"e": estado.value},
         )
         assert conteos.get(estado, 0) == esperado
+
+
+# --- Presenter de cards (spec 006): puro cómputo, sin base ---
+
+
+def _propiedad_out(
+    *,
+    precio: str = "1200",
+    area: int = 120,
+    estado: EstadoPropiedad = EstadoPropiedad.DISPONIBLE,
+    imagen: str = "/static/img/casa.jpg",
+) -> PropiedadOut:
+    from decimal import Decimal
+
+    return PropiedadOut(
+        id=uuid4(),
+        titulo="Casa en Miami",
+        direccion="123 Ocean Dr",
+        ciudad="Miami",
+        precio_mensual=Decimal(precio),
+        habitaciones=3,
+        banos=2,
+        area=area,
+        estado=estado,
+        imagen=imagen,
+    )
+
+
+def test_a_card_formatea_precio_area_y_estado() -> None:
+    """`_a_card` formatea precio/área y mapea el estado a variante/etiqueta (SC-002)."""
+    from app.modules.propiedades.service import _a_card
+
+    card = _a_card(_propiedad_out(precio="1200", area=120))
+
+    assert card.precio == "$1,200/mes"
+    assert card.area == "120 m²"
+    assert card.estado_etiqueta == "Disponible"
+    assert card.estado_variante == "exito"
+    assert card.tiene_imagen is True
+
+
+def test_a_card_mapea_todos_los_estados() -> None:
+    """Cada estado del catálogo mapea a su variante y etiqueta (SC-002, FR-005)."""
+    from app.modules.propiedades.service import _a_card
+
+    esperado = {
+        EstadoPropiedad.DISPONIBLE: ("exito", "Disponible"),
+        EstadoPropiedad.RENTADA: ("acento", "Rentada"),
+        EstadoPropiedad.MANTENIMIENTO: ("advertencia", "Mantenimiento"),
+        EstadoPropiedad.INACTIVA: ("neutro", "Inactiva"),
+    }
+    for estado, (variante, etiqueta) in esperado.items():
+        card = _a_card(_propiedad_out(estado=estado))
+        assert card.estado_variante == variante
+        assert card.estado_etiqueta == etiqueta
+
+
+def test_a_card_sin_imagen_marca_tiene_imagen_falso() -> None:
+    """Con imagen vacía, `tiene_imagen` es False (FR-009, marcador server-side)."""
+    from app.modules.propiedades.service import _a_card
+
+    card = _a_card(_propiedad_out(imagen="   "))
+
+    assert card.tiene_imagen is False
+
+
+async def test_listar_para_cards_una_por_propiedad(sesion_bd: AsyncSession) -> None:
+    """`listar_para_cards` devuelve una card por propiedad real (SC-001, spec 006)."""
+    from app.modules.propiedades.schemas import PropiedadCard
+    from app.modules.propiedades.service import listar_para_cards
+
+    cards = await listar_para_cards(sesion_bd)
+
+    total = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
+    assert len(cards) == total
+    assert all(isinstance(c, PropiedadCard) for c in cards)

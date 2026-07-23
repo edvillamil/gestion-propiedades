@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from app.database import get_session
 from app.main import app
 from app.modules.propiedades.models import EstadoPropiedad
+from app.modules.propiedades.schemas import PropiedadCard
 
 
 class _ResultadoFalso:
@@ -101,6 +102,62 @@ def cliente_db_con_conteos() -> Callable[[], AsyncClient]:
     def _crear() -> AsyncClient:
         sesion = _SesionFalsa(filas=_CONTEOS_DEMO)
         app.dependency_overrides[get_session] = _override_con(sesion)
+        return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+    return _crear
+
+
+def hacer_card(
+    *,
+    titulo: str = "Casa en Miami",
+    direccion: str = "123 Ocean Dr",
+    habitaciones: int = 3,
+    banos: int = 2,
+    area: str = "120 m²",
+    precio: str = "$1,200/mes",
+    estado_etiqueta: str = "Disponible",
+    estado_variante: str = "exito",
+    imagen: str = "/static/img/casa.jpg",
+    tiene_imagen: bool = True,
+) -> PropiedadCard:
+    """Construye un `PropiedadCard` de prueba con valores por defecto razonables."""
+    return PropiedadCard(
+        titulo=titulo,
+        direccion=direccion,
+        habitaciones=habitaciones,
+        banos=banos,
+        area=area,
+        precio=precio,
+        estado_etiqueta=estado_etiqueta,
+        estado_variante=estado_variante,
+        imagen=imagen,
+        tiene_imagen=tiene_imagen,
+    )
+
+
+@pytest.fixture
+def card_factory() -> Callable[..., PropiedadCard]:
+    """Expone `hacer_card` como fixture para construir cards en las pruebas."""
+    return hacer_card
+
+
+@pytest.fixture
+def cliente_con_propiedades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[Sequence[PropiedadCard]], AsyncClient]:
+    """Cliente para `/propiedades` con cards inyectadas, sin base.
+
+    Sustituye el presenter `listar_para_cards` por uno que devuelve las cards
+    dadas, de modo que la página se renderice con datos controlados y sin
+    conexión a la base.
+    """
+
+    def _crear(cards: Sequence[PropiedadCard]) -> AsyncClient:
+        async def _fake(_sesion: object) -> Sequence[PropiedadCard]:
+            return list(cards)
+
+        monkeypatch.setattr("app.modules.propiedades.service.listar_para_cards", _fake)
+        app.dependency_overrides[get_session] = _override_con(_SesionFalsa())
         return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
     return _crear

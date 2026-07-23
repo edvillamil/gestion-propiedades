@@ -1,0 +1,39 @@
+{#
+  Página de propiedades en cards (spec 006).
+
+  Lista todas las propiedades reales en una cuadrícula responsive (3/2/1 según
+  breakpoint). Cada elemento de `propiedades` es un `PropiedadCard` ya formateado
+  (FR-011); la plantilla solo interpola. Si la colección viene vacía, se muestra
+  un estado vacío explícito (FR-008). Un único `h1` en la página.
+
+  Contexto:
+    propiedades    — colección de `PropiedadCard`.
+    seccion_activa — "propiedades" (marca la entrada activa del sidebar).
+
+  Solo consume tokens e iconos existentes: cero altas de token (VTG).
+#}
+{% extends "base.html" %}
+
+{% block titulo %}Propiedades · Realtor{% endblock %}
+
+{% block contenido %}
+  <div class="propiedades">
+    <header class="propiedades__encabezado">
+      <h1 class="propiedades__titulo">Propiedades</h1>
+    </header>
+
+    {% if propiedades %}
+      <section class="propiedades__grid" aria-label="Listado de propiedades">
+        {% for propiedad in propiedades %}
+          {% include "components/_card_propiedad.html" %}
+        {% endfor %}
+      </section>
+    {% else %}
+      <div class="propiedades__vacio" data-estado-vacio>
+        {% from "macros/icons.html" import icon %}
+        <span class="propiedades__vacio-icono">{{ icon("info", size=24) }}</span>
+        <p class="propiedades__vacio-mensaje">Aún no hay propiedades para mostrar.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

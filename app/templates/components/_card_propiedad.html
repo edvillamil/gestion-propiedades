@@ -1,38 +1,61 @@
 {#
-  ESQUELETO — Tarjeta de propiedad (FR-020a).
+  Tarjeta de propiedad (spec 006). Imagen dominante arriba y bloque de
+  información resumida debajo.
 
-  ⚠️ Este componente se entrega DELIBERADAMENTE INCOMPLETO. Renderiza una
-  entidad de dominio —Propiedad— que la spec 001 NO define. Está PROHIBIDO
-  inventar aquí su forma: la entidad la introduce la spec 002, y es esa spec
-  la que completa este esqueleto.
+  Contexto:
+    propiedad — objeto `PropiedadCard` (DTO de presentación, ya formateado):
+      propiedad.titulo           — título de la card (str).
+      propiedad.direccion        — dirección (str).
+      propiedad.habitaciones     — nº de habitaciones (int).
+      propiedad.banos            — nº de baños (int).
+      propiedad.area             — área ya formateada, p. ej. "120 m²" (str).
+      propiedad.precio           — precio ya formateado, p. ej. "$1,200/mes" (str).
+      propiedad.estado_etiqueta  — etiqueta visible del estado (str).
+      propiedad.estado_variante  — variante de color de la píldora (str).
+      propiedad.imagen           — ruta de la imagen (str, puede ir vacía).
+      propiedad.tiene_imagen     — hay imagen utilizable (bool).
 
-  ── Contrato de datos esperado (indicativo, no normativo) ──
-  Recibe por contexto un objeto `propiedad` con, al menos:
-    propiedad.direccion     — texto. Título de la tarjeta.
-    propiedad.estado        — enumerado del dominio. Alimenta _badge_estado
-                              tras mapearse a una variante de color.
-    propiedad.renta_mensual — decimal ya formateado. Cifra destacada.
-
-  La spec 002 es la autoridad sobre la forma real de Propiedad y puede ajustar
-  este contrato. Se documenta aquí solo para dar forma al esqueleto, no para
-  fijar el dominio por anticipación (Principio III).
-
-  Cuando la 002 lo complete, deberá:
-    - Mapear propiedad.estado -> variante de color e incluir _badge_estado.
-    - Sustituir los marcadores de abajo por los datos reales.
-    - Añadir las acciones de la tarjeta (ver, editar) como enlaces o botones.
+  No calcula ni formatea nada: recibe todo listo por contexto (FR-011). La
+  imagen usa doble red ante fallo: marcador server-side cuando no hay imagen y
+  `onerror` que muestra el marcador si el archivo no carga (FR-009).
 #}
-<article class="card-propiedad card-propiedad--esqueleto" data-esqueleto>
-  {#
-    Marcadores visibles que dejan claro que el componente está pendiente.
-    No se conecta a `propiedad.*` todavía para no presuponer su forma.
-  #}
-  <div class="card-propiedad__cabecera">
-    <span class="card-propiedad__direccion texto-muted">
-      Tarjeta de propiedad (pendiente — spec 002)
-    </span>
+{% from "macros/icons.html" import icon %}
+<article class="card-propiedad">
+  <div class="card-propiedad__media">
+    {% if propiedad.tiene_imagen %}
+      <img
+        class="card-propiedad__img"
+        src="{{ propiedad.imagen }}"
+        alt="{{ propiedad.titulo }}"
+        loading="lazy"
+        onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+      />
+      <div class="card-propiedad__placeholder" hidden aria-hidden="true">
+        {{ icon("building-2", size=32) }}
+      </div>
+    {% else %}
+      <div class="card-propiedad__placeholder" aria-hidden="true">
+        {{ icon("building-2", size=32) }}
+      </div>
+    {% endif %}
   </div>
+
   <div class="card-propiedad__cuerpo">
-    <span class="card-propiedad__renta texto-muted">—</span>
+    <div class="card-propiedad__encabezado">
+      <h3 class="card-propiedad__titulo">{{ propiedad.titulo }}</h3>
+      {% with texto=propiedad.estado_etiqueta, variante=propiedad.estado_variante %}
+        {% include "components/_badge_estado.html" %}
+      {% endwith %}
+    </div>
+
+    <p class="card-propiedad__direccion texto-muted">{{ propiedad.direccion }}</p>
+
+    <ul class="card-propiedad__atributos">
+      <li>{{ propiedad.habitaciones }} hab.</li>
+      <li>{{ propiedad.banos }} baños</li>
+      <li>{{ propiedad.area }}</li>
+    </ul>
+
+    <p class="card-propiedad__precio">{{ propiedad.precio }}</p>
   </div>
 </article>

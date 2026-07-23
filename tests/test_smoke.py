@@ -5,9 +5,11 @@ tablero. No tocan una base de datos real: la sesión se sustituye (D-010), así
 que la suite corre sin red ni credenciales.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from httpx import AsyncClient
+
+from app.modules.propiedades.schemas import PropiedadCard
 
 
 async def test_salud_db_sana_devuelve_200(
@@ -140,6 +142,75 @@ async def test_home_actividad_estado_normal(
     assert cuerpo.count("actividad__item") == 3
     assert "Nuevo inquilino registrado" in cuerpo
     assert "data-estado-vacio" not in cuerpo
+
+
+async def test_propiedades_renderiza_una_card_por_propiedad(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+    card_factory: Callable[..., PropiedadCard],
+) -> None:
+    """`/propiedades` pinta una card por propiedad con sus datos (SC-001, SC-002)."""
+    cards = [
+        card_factory(titulo="Casa Uno", direccion="1 Calle", precio="$1,200/mes"),
+        card_factory(titulo="Casa Dos", direccion="2 Avenida", precio="$2,500/mes"),
+    ]
+    async with cliente_con_propiedades(cards) as cliente:
+        respuesta = await cliente.get("/propiedades")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert cuerpo.count("card-propiedad__cuerpo") == 2
+    assert "Casa Uno" in cuerpo and "Casa Dos" in cuerpo
+    assert "1 Calle" in cuerpo and "2 Avenida" in cuerpo
+    assert "$1,200/mes" in cuerpo and "$2,500/mes" in cuerpo
+    # Datos visibles de la primera card (habitaciones, baños, área, estado).
+    assert "3 hab." in cuerpo
+    assert "2 baños" in cuerpo
+    assert "120 m²" in cuerpo
+    assert "badge-estado" in cuerpo
+
+
+async def test_propiedades_estado_vacio(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+) -> None:
+    """Sin propiedades, `/propiedades` responde 200 con estado vacío (FR-008)."""
+    async with cliente_con_propiedades([]) as cliente:
+        respuesta = await cliente.get("/propiedades")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert "data-estado-vacio" in cuerpo
+    assert "card-propiedad__cuerpo" not in cuerpo
+    assert "propiedades__grid" not in cuerpo
+
+
+async def test_propiedades_imagen_faltante_muestra_marcador(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+    card_factory: Callable[..., PropiedadCard],
+) -> None:
+    """Una card sin imagen muestra el marcador de reemplazo (SC-002, FR-009)."""
+    cards = [card_factory(titulo="Sin Foto", imagen="", tiene_imagen=False)]
+    async with cliente_con_propiedades(cards) as cliente:
+        respuesta = await cliente.get("/propiedades")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert "card-propiedad__placeholder" in cuerpo
+    # Sin imagen: no se emite la etiqueta <img> de la card.
+    assert "card-propiedad__img" not in cuerpo
+
+
+async def test_propiedades_sidebar_enlace_y_activo(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+    card_factory: Callable[..., PropiedadCard],
+) -> None:
+    """El sidebar enlaza a /propiedades y la entrada queda activa (SC-004, FR-007)."""
+    async with cliente_con_propiedades([card_factory()]) as cliente:
+        respuesta = await cliente.get("/propiedades")
+
+    cuerpo = respuesta.text
+    assert 'href="/propiedades"' in cuerpo
+    assert "sidebar__enlace--activo" in cuerpo
+    assert 'aria-current="page"' in cuerpo
 
 
 async def test_actividad_estado_vacio() -> None:

@@ -558,17 +558,109 @@ h3 {
   color: var(--color-accent);
 }
 
-/* --- Tarjeta de propiedad (esqueleto, FR-020a) --- */
+/* --- Tarjeta de propiedad (spec 006) ---
+   Imagen dominante arriba + bloque de información debajo. Solo maquetación:
+   consume tokens existentes, sin altas ni cambios en :root (VTG). */
 
 .card-propiedad {
-  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background-color: var(--color-surface);
 }
 
-.card-propiedad--esqueleto {
-  border-style: dashed;
+.card-propiedad__media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background-color: var(--color-bg);
+}
+
+.card-propiedad__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Marcador de reemplazo cuando no hay imagen utilizable (FR-009). */
+.card-propiedad__placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--color-text-muted);
+}
+
+.card-propiedad__cuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6);
+}
+
+.card-propiedad__encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.card-propiedad__titulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-propiedad__direccion {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.card-propiedad__atributos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-1);
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.card-propiedad__precio {
+  margin-top: var(--space-2);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* --- Página de propiedades (spec 006) --- */
+
+.propiedades__encabezado {
+  margin-bottom: var(--space-8);
+}
+
+.propiedades__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-6);
+}
+
+.propiedades__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-12) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  text-align: center;
+}
+
+.propiedades__vacio-icono {
+  display: flex;
+  color: var(--color-accent);
 }
 
 /* --- Actividad reciente (spec 003) --- */
@@ -693,6 +785,11 @@ h3 {
   .home__metricas {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  /* La cuadrícula de propiedades pasa a dos columnas (FR-006). */
+  .propiedades__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* Por debajo de 640px las tarjetas se apilan y se reduce el padding.
@@ -704,6 +801,11 @@ h3 {
 
   /* Las tarjetas de métrica pasan a una sola columna (FR-021). */
   .home__metricas {
+    grid-template-columns: 1fr;
+  }
+
+  /* La cuadrícula de propiedades se apila en una columna (FR-006). */
+  .propiedades__grid {
     grid-template-columns: 1fr;
   }
 }
