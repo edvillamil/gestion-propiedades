@@ -248,7 +248,7 @@ async def test_post_nueva_propiedad_invalida_muestra_errores(
         respuesta = await cliente.post("/propiedades/nueva", data=datos)
 
     cuerpo = respuesta.text
-    assert respuesta.status_code == 422
+    assert respuesta.status_code == 400
     assert "campo__error" in cuerpo
     # Conserva un valor válido introducido.
     assert 'value="Miami"' in cuerpo
@@ -286,6 +286,66 @@ async def test_post_nueva_propiedad_valida_redirige(
 
     assert respuesta.status_code == 303
     assert respuesta.headers["location"] == "/propiedades"
+
+
+async def test_post_alta_body_vacio_devuelve_html_400_sin_persistir(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """Body vacío/incompleto ⇒ HTML 400 con errores, sin persistir (FR-015, T6.3)."""
+    llamado = {"crear": False}
+
+    async def _spy_crear(_sesion: object, _datos: object) -> None:
+        llamado["crear"] = True
+
+    monkeypatch.setattr("app.modules.propiedades.service.crear_propiedad", _spy_crear)
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post("/propiedades/nueva", data={})
+
+    assert respuesta.status_code == 400
+    assert respuesta.headers["content-type"].startswith("text/html")
+    assert "campo__error" in respuesta.text
+    # No se intentó crear nada.
+    assert llamado["crear"] is False
+
+
+async def test_post_alta_invalida_no_expone_json_422(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """El flujo UI de alta nunca devuelve JSON 422 técnico (FR-014, SC-007, T6.4)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post("/propiedades/nueva", data={"titulo": ""})
+
+    assert respuesta.status_code != 422
+    assert respuesta.status_code == 400
+    assert respuesta.headers["content-type"].startswith("text/html")
+    # No es el cuerpo JSON típico de FastAPI (`{"detail": [...]}`).
+    assert '"detail"' not in respuesta.text
+    assert "<form" in respuesta.text
+
+
+async def test_post_alta_body_vacio_error_en_cada_requerido(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """Con body vacío, cada campo requerido muestra su error inline (SC-007, T6.5)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post("/propiedades/nueva", data={})
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 400
+    # Un mensaje de error inline por cada uno de los siete campos obligatorios.
+    assert cuerpo.count("campo__error") == 7
+    for campo in (
+        "titulo",
+        "direccion",
+        "ciudad",
+        "precio_mensual",
+        "habitaciones",
+        "banos",
+        "area",
+    ):
+        assert f'id="{campo}-error"' in cuerpo
 
 
 async def test_navbar_boton_nueva_propiedad(

@@ -17,6 +17,13 @@ inicial `disponible` e imagen generada automáticamente. Acceso desde el botón
 
 ## Clarifications
 
+### Session 2026-07-23
+
+Agrega en Clarifications (nueva sesión):
+- Q: ¿Qué debe ocurrir si el POST llega sin claves del formulario o con body vacío?
+- A: El flujo de alta debe mantenerse en validación de dominio server-rendered, retornando HTML del formulario con errores inline por campo; no se debe exponer respuesta JSON 422 al usuario de la UI web.
+
+
 ### Session 2026-07-22
 
 - Q: ¿Cómo se materializa la imagen frente al invariante de imágenes locales
@@ -134,6 +141,8 @@ navega a la página de creación.
   con solo espacios (ciudad) o valor no válido (area) fallan la validación.
 - **Reenvío tras crear**: al crear con éxito, el usuario es llevado al listado
   (patrón POST-Redirect-GET) para evitar doble alta por recarga (ver Supuestos).
+- **Envío con body sin claves esperadas (titulo, direccion, precio_mensual, habitaciones, banos)**: el sistema debe   tratarlo como entrada inválida, renderizar formulario con errores por campo y no persistir.
+- **Envío con Content-Type inesperado o payload incompleto desde cliente web**: el sistema debe responder en modo formulario (HTML) con feedback accionable.
 
 ## Requirements *(mandatory)*
 
@@ -169,6 +178,10 @@ navega a la página de creación.
 - **FR-UI-002**: El sistema NO DEBE introducir paletas alternativas ni
   reemplazos de tokens. El CSS nuevo se limita a maquetación del formulario y del
   botón (fuera del catálogo de tokens).
+- **FR-013**: El endpoint POST de alta debe delegar la obligatoriedad de campos al servicio de dominio para garantizar validación uniforme y mensajes de negocio.
+- **FR-014**: Para solicitudes provenientes del formulario web, el sistema no debe devolver JSON 422 por campos faltantes; debe responder con HTML del formulario y errores inline por campo.
+-**FR-015**: Ante payload vacío o incompleto, no se debe crear registro y se deben preservar los valores válidos enviados.
+
 
 ### Key Entities *(include if feature involves data)*
 
@@ -196,6 +209,7 @@ navega a la página de creación.
   existente sobre el origen de las imágenes sigue en verde tras el alta.
 - **SC-UI-001**: La verificación estática de tokens sigue en verde; cero altas o
   cambios de token.
+- **SC-007**: 100% de envíos inválidos desde UI web devuelven respuesta HTML del formulario con errores de dominio, sin fuga de errores técnicos JSON 422 al usuario final.
 
 ## Riesgos y Dependencias
 

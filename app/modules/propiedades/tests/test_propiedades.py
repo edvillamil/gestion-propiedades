@@ -287,6 +287,20 @@ def test_propiedad_crear_rechaza_solo_espacios_y_faltantes() -> None:
             PropiedadCrear.model_validate(malos)
 
 
+def test_validar_alta_valido_y_vacio() -> None:
+    """`validar_alta` centraliza la validación de dominio (FR-013, spec 007)."""
+    from app.modules.propiedades.service import CAMPOS_ALTA, validar_alta
+
+    datos, errores = validar_alta(_datos_crear_validos())  # type: ignore[arg-type]
+    assert datos is not None
+    assert errores == {}
+
+    # Body vacío: sin datos y un error por cada campo obligatorio.
+    datos_vacio, errores_vacio = validar_alta({})
+    assert datos_vacio is None
+    assert set(errores_vacio) == set(CAMPOS_ALTA)
+
+
 def test_propiedad_crear_rechaza_numericos_invalidos() -> None:
     """Precio ≤ 0 / no numérico y rangos fuera de límite se rechazan (FR-006)."""
     import pytest as _pytest

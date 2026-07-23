@@ -231,6 +231,28 @@ features.
       alta inválida muestra errores y no crea; con picsum caído, usa placeholder.
 - [ ] Trazabilidad: FR-001..FR-012 y SC-001..SC-006/SC-UI-001 cubiertos.
 
+## 13. Decisión técnica de frontera HTTP:
+
+- La validación de negocio para campos requeridos se centraliza en service.
+- El endpoint POST no debe bloquear en la capa de validación automática de framework para casos de body vacío.
+- El contrato de error para UI web es siempre template HTML con estado de formulario y errores tipados.
+
+## 14. Diseño de implementación:
+- Ajustar parámetros de entrada del POST para aceptar vacío y permitir paso al servicio.
+- Mantener el mapeo de errores tipados por campo y render inline.
+- Garantizar no persistencia en cualquier combinación inválida.
+
+## 15. Estrategia de pruebas (ampliación):
+- Integración: POST con payload vacío/incompleto devuelve 400 HTML con errores de dominio.
+- Integración: no hay redirección ni persistencia en esos casos.
+- Render: se muestran errores inline por cada campo obligatorio.
+- Regresión: no reaparece respuesta JSON técnica en flujo UI web.
+
+## 16. Riesgo y mitigación nuevos:
+- Riesgo: regresión al comportamiento JSON 422 por cambios en firma del endpoint.
+- Mitigación: test de contrato HTTP/UI específico y obligatorio en suite de propiedades.
+
+
 ## No Alcance (anti scope creep)
 
 - **No** editar ni eliminar propiedades; **no** filtros/búsqueda/paginación.

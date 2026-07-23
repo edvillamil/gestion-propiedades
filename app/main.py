@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +28,6 @@ from app.config import settings
 from app.database import engine, get_session
 from app.modules.dashboard import service as dashboard
 from app.modules.propiedades import service as propiedades
-from app.modules.propiedades.schemas import PropiedadCrear
 
 DIR_APP = Path(__file__).resolve().parent
 DIR_ESTATICOS = DIR_APP / "static"
@@ -269,42 +268,20 @@ async def pagina_propiedades(request: Request, session: SesionDep) -> HTMLRespon
     )
 
 
-# Campos del formulario de alta (spec 007), en orden de aparición.
-CAMPOS_ALTA = (
-    "titulo",
-    "direccion",
-    "ciudad",
-    "precio_mensual",
-    "habitaciones",
-    "banos",
-    "area",
-)
+async def _leer_formulario(request: Request) -> dict[str, str]:
+    """Lee el formulario como dict de strings, tolerando body vacío o inesperado.
 
-# Mensaje en español por tipo de error de Pydantic, para mostrarlo junto al campo.
-_MENSAJES_ERROR = {
-    "string_too_short": "Este campo es obligatorio.",
-    "missing": "Este campo es obligatorio.",
-    "greater_than": "Debe ser un número mayor que 0.",
-    "decimal_parsing": "Debe ser un número válido.",
-    "int_parsing": "Debe ser un número entero válido.",
-    "int_from_float": "Debe ser un número entero.",
-    "greater_than_equal": "Está fuera del rango permitido.",
-    "less_than_equal": "Está fuera del rango permitido.",
-}
-
-
-def _errores_por_campo(exc: ValidationError) -> dict[str, str]:
-    """Proyecta un ``ValidationError`` a un dict ``{campo: mensaje}`` en español.
-
-    Se queda con el primer error de cada campo; si el tipo no está mapeado, usa
-    un mensaje genérico. La plantilla lo pinta con ``_form_field.html``.
+    No usa parámetros ``Form(...)`` a propósito (FR-013): así el framework no
+    rechaza automáticamente un body vacío/incompleto con un 422 JSON; el control
+    pasa siempre al servicio de dominio, que responde en modo formulario.
     """
-    errores: dict[str, str] = {}
-    for error in exc.errors():
-        campo = str(error["loc"][0]) if error["loc"] else "formulario"
-        if campo not in errores:
-            errores[campo] = _MENSAJES_ERROR.get(error["type"], "Valor no válido.")
-    return errores
+    try:
+        formulario = await request.form()
+    except Exception:  # noqa: BLE001 — un body inesperado se trata como vacío
+        return {}
+    return {
+        clave: valor for clave, valor in formulario.items() if isinstance(valor, str)
+    }
 
 
 @app.get("/propiedades/nueva", response_class=HTMLResponse)
@@ -322,28 +299,26 @@ async def formulario_nueva_propiedad(request: Request) -> HTMLResponse:
 async def crear_nueva_propiedad(request: Request, session: SesionDep) -> Response:
     """Da de alta una propiedad desde el formulario (spec 007, FR-009, FR-010).
 
-    Valida la entrada; ante error re-renderiza el formulario con los mensajes
-    por campo y los valores introducidos, sin persistir. En éxito crea y aplica
-    POST-Redirect-GET (303) hacia ``/propiedades``.
+    La validación de obligatoriedad y reglas de negocio se delega al servicio de
+    dominio (FR-013). Ante entrada inválida —incluido un body vacío o
+    incompleto— re-renderiza el formulario **en HTML** con los errores por campo
+    y `400`, sin persistir ni exponer JSON 422 al usuario web (FR-014, FR-015,
+    SC-007). En éxito crea y aplica POST-Redirect-GET (303) hacia
+    ``/propiedades``.
     """
-    formulario = await request.form()
-    valores = {
-        campo: (v if isinstance(v := formulario.get(campo), str) else "")
-        for campo in CAMPOS_ALTA
-    }
-    try:
-        datos = PropiedadCrear.model_validate(valores)
-    except ValidationError as exc:
+    valores = await _leer_formulario(request)
+    datos, errores = propiedades.validar_alta(valores)
+    if datos is None:
         logger.info("propiedades.nueva.invalida")
         return plantillas.TemplateResponse(
             request,
             "propiedad_nueva.html",
             {
                 "valores": valores,
-                "errores": _errores_por_campo(exc),
+                "errores": errores,
                 "seccion_activa": "propiedades",
             },
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_400_BAD_REQUEST,
         )
     creada = await propiedades.crear_propiedad(session, datos)
     logger.info("propiedades.nueva.creada", extra={"id": str(creada.id)})

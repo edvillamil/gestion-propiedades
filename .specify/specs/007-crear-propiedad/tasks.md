@@ -139,6 +139,29 @@ CSS nuevo es sólo maquetación con `var(--…)`, sin tocar `:root`.
 
 **Punto de control de fase**: spec 007 cerrada; todas las validaciones finales en verde.
 
+## Fase 6: Hardening de contrato HTTP/UI en validación
+
+> **Mapeo de estructura**: `routes.py` → `app/main.py`;
+> `test_propiedades_create_routes.py` / `test_propiedades_create_render.py` →
+> `tests/test_smoke.py` (render/rutas) y `app/modules/propiedades/tests/test_propiedades.py`
+> (dominio). Se respeta la arquitectura real del proyecto.
+
+- [X] T6.1 Ajustar la firma del endpoint POST de alta para evitar el rechazo automático del framework ante body vacío, en `app/main.py` (`_leer_formulario` con `request.form()` tolerante; sin parámetros `Form(...)`)
+  → **Done**: un body vacío/inesperado no produce 422 automático; el control pasa al dominio.
+- [X] T6.2 Garantizar que el payload vacío/incompleto pase por la validación de dominio y retorne el formulario HTML con errores, en `app/main.py` + `service.validar_alta` (FR-013)
+  → **Done**: el POST delega en `validar_alta`; inválido ⇒ re-render HTML `400`, sin persistir.
+- [X] T6.3 Test de integración de `POST` con body vacío/incompleto: respuesta HTML `400` y sin persistencia, en `tests/test_smoke.py` (`test_post_alta_body_vacio_devuelve_html_400_sin_persistir`)
+  → **Done**: la prueba afirma `400`, `content-type` HTML y que `crear_propiedad` no se invoca.
+- [X] T6.4 Test de contrato para evitar respuesta JSON 422 en el flujo UI de alta, en `tests/test_smoke.py` (`test_post_alta_invalida_no_expone_json_422`)
+  → **Done**: la prueba afirma `status != 422`, HTML, sin `"detail"` JSON.
+- [X] T6.5 Test de render de errores inline para todos los requeridos con payload vacío, en `tests/test_smoke.py` (`test_post_alta_body_vacio_error_en_cada_requerido`) + unidad de dominio en `test_propiedades.py` (`test_validar_alta_valido_y_vacio`)
+  → **Done**: la prueba afirma un `campo__error` por cada uno de los 7 requeridos.
+- [X] T6.6 Ejecutar la suite y documentar evidencia de no regresión
+  → **Done**: `ruff`/`ruff format`/`mypy --strict` limpios; **49 passed** (suite completa); `test_tokens_canonicos.py` en verde; verificación en vivo: `POST` vacío ⇒ `400 text/html`, 7 errores inline, sin JSON `detail`.
+
+**Punto de control de fase**: El submit inválido desde UI nunca muestra JSON técnico; siempre muestra formulario con errores inline y no persistencia. **Alcanzado.**
+
+
 ---
 
 ## Cobertura (trazabilidad)

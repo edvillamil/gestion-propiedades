@@ -6,13 +6,68 @@ nunca la entidad SQLAlchemy (FR-G-013). La validación del estado se apoya en el
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.propiedades import imagenes, repository
 from app.modules.propiedades.models import EstadoPropiedad, Propiedad
 from app.modules.propiedades.schemas import PropiedadCard, PropiedadCrear, PropiedadOut
+
+# Campos del alta, en orden de aparición en el formulario (spec 007).
+CAMPOS_ALTA = (
+    "titulo",
+    "direccion",
+    "ciudad",
+    "precio_mensual",
+    "habitaciones",
+    "banos",
+    "area",
+)
+
+# Mensaje de dominio en español por tipo de error de Pydantic. La obligatoriedad
+# y las reglas de negocio se validan aquí (dominio), no en la capa HTTP (FR-013).
+_MENSAJES_ERROR = {
+    "string_too_short": "Este campo es obligatorio.",
+    "missing": "Este campo es obligatorio.",
+    "greater_than": "Debe ser un número mayor que 0.",
+    "decimal_parsing": "Debe ser un número válido.",
+    "int_parsing": "Debe ser un número entero válido.",
+    "int_from_float": "Debe ser un número entero.",
+    "greater_than_equal": "Está fuera del rango permitido.",
+    "less_than_equal": "Está fuera del rango permitido.",
+}
+
+
+def _errores_por_campo(exc: ValidationError) -> dict[str, str]:
+    """Proyecta un ``ValidationError`` a ``{campo: mensaje}`` en español (dominio)."""
+    errores: dict[str, str] = {}
+    for error in exc.errors():
+        campo = str(error["loc"][0]) if error["loc"] else "formulario"
+        if campo not in errores:
+            errores[campo] = _MENSAJES_ERROR.get(error["type"], "Valor no válido.")
+    return errores
+
+
+def validar_alta(
+    crudos: Mapping[str, str],
+) -> tuple[PropiedadCrear | None, dict[str, str]]:
+    """Valida los datos crudos del alta en el dominio (FR-013, FR-014, FR-015).
+
+    Devuelve ``(datos, {})`` si son válidos, o ``(None, errores)`` con el mensaje
+    de negocio por campo. Centralizar aquí la obligatoriedad garantiza validación
+    uniforme y mensajes de dominio, sin depender del rechazo automático del
+    framework HTTP. Un ``body`` vacío o incompleto produce errores por campo, no
+    una excepción.
+    """
+    valores = {campo: (crudos.get(campo) or "") for campo in CAMPOS_ALTA}
+    try:
+        datos = PropiedadCrear.model_validate(valores)
+    except ValidationError as exc:
+        return None, _errores_por_campo(exc)
+    return datos, {}
+
 
 # Mapeo del catálogo cerrado de estados a la variante de color de la píldora
 # (`_badge_estado.html`) y su etiqueta visible (spec 006, D-005). El badge no
