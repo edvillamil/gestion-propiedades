@@ -528,6 +528,60 @@ h3 {
   color: var(--color-danger);
 }
 
+/* --- Botones (spec 007) --- Solo maquetación: consume tokens existentes. */
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton--primario {
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.boton--secundario {
+  border-color: var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* --- Alta de propiedad (spec 007) --- */
+
+.alta-propiedad__encabezado {
+  margin-bottom: var(--space-8);
+}
+
+.alta-propiedad__subtitulo {
+  margin-top: var(--space-2);
+}
+
+.alta-propiedad__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 640px;
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.alta-propiedad__acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
 /* --- Accesos rápidos --- */
 
 .accesos-rapidos {

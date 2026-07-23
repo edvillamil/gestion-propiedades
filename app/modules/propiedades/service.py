@@ -5,13 +5,14 @@ nunca la entidad SQLAlchemy (FR-G-013). La validación del estado se apoya en el
 ``Enum`` tipado: un valor fuera del catálogo se rechaza (FR-003).
 """
 
+import uuid
 from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.propiedades import repository
+from app.modules.propiedades import imagenes, repository
 from app.modules.propiedades.models import EstadoPropiedad, Propiedad
-from app.modules.propiedades.schemas import PropiedadCard, PropiedadOut
+from app.modules.propiedades.schemas import PropiedadCard, PropiedadCrear, PropiedadOut
 
 # Mapeo del catálogo cerrado de estados a la variante de color de la píldora
 # (`_badge_estado.html`) y su etiqueta visible (spec 006, D-005). El badge no
@@ -59,6 +60,37 @@ async def listar_propiedades(sesion: AsyncSession) -> Sequence[PropiedadOut]:
     """Devuelve las propiedades como DTO, no como entidades ORM (FR-G-013)."""
     propiedades = await repository.listar(sesion)
     return [_a_dto(p) for p in propiedades]
+
+
+async def crear_propiedad(sesion: AsyncSession, datos: PropiedadCrear) -> PropiedadOut:
+    """Da de alta una propiedad a partir de datos ya validados (spec 007).
+
+    Genera el ``id`` (UUID) y la imagen (local; ver ``imagenes.generar_imagen``),
+    fija el estado inicial ``disponible`` y persiste. El ``commit`` es explícito
+    porque ``get_session`` no lo hace; ante error se hace ``rollback`` y se
+    propaga (FR-002, FR-004, FR-007, FR-009, FR-012).
+    """
+    propiedad_id = uuid.uuid4()
+    imagen = await imagenes.generar_imagen(propiedad_id)
+    propiedad = Propiedad(
+        id=propiedad_id,
+        titulo=datos.titulo,
+        direccion=datos.direccion,
+        ciudad=datos.ciudad,
+        precio_mensual=datos.precio_mensual,
+        habitaciones=datos.habitaciones,
+        banos=datos.banos,
+        area=datos.area,
+        estado=EstadoPropiedad.DISPONIBLE,
+        imagen=imagen,
+    )
+    try:
+        await repository.crear(sesion, propiedad)
+        await sesion.commit()
+    except Exception:
+        await sesion.rollback()
+        raise
+    return _a_dto(propiedad)
 
 
 def _a_card(propiedad: PropiedadOut) -> PropiedadCard:

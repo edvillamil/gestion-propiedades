@@ -7,8 +7,10 @@ que la suite corre sin red ni credenciales.
 
 from collections.abc import Callable, Sequence
 
+import pytest
 from httpx import AsyncClient
 
+from app.modules.propiedades.models import EstadoPropiedad
 from app.modules.propiedades.schemas import PropiedadCard
 
 
@@ -211,6 +213,91 @@ async def test_propiedades_sidebar_enlace_y_activo(
     assert 'href="/propiedades"' in cuerpo
     assert "sidebar__enlace--activo" in cuerpo
     assert 'aria-current="page"' in cuerpo
+
+
+_FORM_VALIDO = {
+    "titulo": "Casa Nueva",
+    "direccion": "10 Palm Ave",
+    "ciudad": "Miami",
+    "precio_mensual": "1500",
+    "habitaciones": "3",
+    "banos": "2",
+    "area": "88",
+}
+
+
+async def test_form_nueva_propiedad_get(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """`GET /propiedades/nueva` responde 200 con el formulario (FR-001, SC-005)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get("/propiedades/nueva")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    for campo in ("titulo", "direccion", "ciudad", "precio_mensual", "habitaciones"):
+        assert f'name="{campo}"' in cuerpo
+
+
+async def test_post_nueva_propiedad_invalida_muestra_errores(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """POST inválido no crea y muestra errores conservando valores (FR-010, SC-003)."""
+    datos = {**_FORM_VALIDO, "titulo": "   ", "precio_mensual": "0"}
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post("/propiedades/nueva", data=datos)
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 422
+    assert "campo__error" in cuerpo
+    # Conserva un valor válido introducido.
+    assert 'value="Miami"' in cuerpo
+
+
+async def test_post_nueva_propiedad_valida_redirige(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """POST válido crea y redirige (303) a /propiedades (FR-009, SC-001)."""
+    from uuid import uuid4
+
+    from app.modules.propiedades.schemas import PropiedadOut
+
+    async def _fake_crear(_sesion: object, _datos: object) -> PropiedadOut:
+        from decimal import Decimal
+
+        return PropiedadOut(
+            id=uuid4(),
+            titulo="Casa Nueva",
+            direccion="10 Palm Ave",
+            ciudad="Miami",
+            precio_mensual=Decimal("1500"),
+            habitaciones=3,
+            banos=2,
+            area=88,
+            estado=EstadoPropiedad.DISPONIBLE,
+            imagen="/static/img/placeholder-propiedad.svg",
+        )
+
+    monkeypatch.setattr("app.modules.propiedades.service.crear_propiedad", _fake_crear)
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post("/propiedades/nueva", data=_FORM_VALIDO)
+
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/propiedades"
+
+
+async def test_navbar_boton_nueva_propiedad(
+    cliente_db_sana: Callable[[], AsyncClient],
+) -> None:
+    """El navbar tiene el botón «Nueva propiedad» a la ruta de alta (FR-011, SC-004)."""
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get("/propiedades/nueva")
+
+    cuerpo = respuesta.text
+    assert 'href="/propiedades/nueva"' in cuerpo
+    assert "Nueva propiedad" in cuerpo
 
 
 async def test_actividad_estado_vacio() -> None:

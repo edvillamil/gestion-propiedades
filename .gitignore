@@ -34,3 +34,8 @@ build/
 
 # Logs
 *.log
+
+# Imágenes de propiedades generadas en runtime (spec 007). Se conserva la
+# carpeta con .gitkeep; los archivos generados no se versionan.
+app/static/img/propiedades/*
+!app/static/img/propiedades/.gitkeep

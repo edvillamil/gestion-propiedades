@@ -7,10 +7,17 @@ frontera de salida: las entidades SQLAlchemy nunca se exponen en respuestas HTTP
 
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.modules.propiedades.models import EstadoPropiedad
+
+# Texto obligatorio: se recorta el espaciado y se exige contenido real, de modo
+# que un valor con solo espacios cuente como vacío (spec 007, FR-003).
+TextoObligatorio = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1)
+]
 
 
 class PropiedadOut(BaseModel):
@@ -55,3 +62,24 @@ class PropiedadCard(BaseModel):
     estado_variante: str
     imagen: str
     tiene_imagen: bool
+
+
+class PropiedadCrear(BaseModel):
+    """Datos de entrada validados para dar de alta una propiedad (spec 007).
+
+    Frontera de entrada: valida requeridos, normaliza los textos (recorta
+    espacios y exige contenido) y aplica las reglas numéricas de negocio
+    (FR-003, FR-005, FR-006). Los campos numéricos se coercen desde el
+    formulario (strings); un valor no numérico o fuera de rango falla la
+    validación sin persistir nada.
+    """
+
+    model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
+
+    titulo: TextoObligatorio
+    direccion: TextoObligatorio
+    ciudad: TextoObligatorio
+    precio_mensual: Annotated[Decimal, Field(gt=0)]
+    habitaciones: Annotated[int, Field(ge=1, le=20)]
+    banos: Annotated[int, Field(ge=1, le=10)]
+    area: Annotated[int, Field(gt=0)]

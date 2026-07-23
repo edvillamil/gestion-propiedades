@@ -37,6 +37,19 @@ async def contar_por_estado(sesion: AsyncSession) -> dict[EstadoPropiedad, int]:
     return {estado: total for estado, total in resultado.all()}
 
 
+async def crear(sesion: AsyncSession, propiedad: Propiedad) -> Propiedad:
+    """Inserta una propiedad y la deja lista con sus valores generados.
+
+    Sólo acceso a datos: añade la entidad y hace ``flush`` para que la base
+    asigne los valores server-side (timestamps) y ``refresh`` para poblarlos.
+    El ``commit`` es responsabilidad del servicio (límite transaccional).
+    """
+    sesion.add(propiedad)
+    await sesion.flush()
+    await sesion.refresh(propiedad)
+    return propiedad
+
+
 async def obtener_por_identidad(
     sesion: AsyncSession,
     titulo: str,

@@ -166,6 +166,9 @@ async def test_contar_por_estado_coincide_con_count(sesion_bd: AsyncSession) -> 
         assert conteos.get(estado, 0) == esperado
 
 
+_IMG = "app.modules.propiedades.imagenes"
+
+
 # --- Presenter de cards (spec 006): puro cómputo, sin base ---
 
 
@@ -240,3 +243,176 @@ async def test_listar_para_cards_una_por_propiedad(sesion_bd: AsyncSession) -> N
     total = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
     assert len(cards) == total
     assert all(isinstance(c, PropiedadCard) for c in cards)
+
+
+# --- Alta de propiedad (spec 007) ---
+
+
+def _datos_crear_validos() -> dict[str, object]:
+    return {
+        "titulo": "Apartamento Central",
+        "direccion": "500 Main St",
+        "ciudad": "Miami",
+        "precio_mensual": "1800.50",
+        "habitaciones": "3",
+        "banos": "2",
+        "area": "95",
+    }
+
+
+def test_propiedad_crear_acepta_datos_validos() -> None:
+    """`PropiedadCrear` acepta datos válidos y coerce numéricos (spec 007)."""
+    from decimal import Decimal
+
+    from app.modules.propiedades.schemas import PropiedadCrear
+
+    datos = PropiedadCrear.model_validate(_datos_crear_validos())
+
+    assert datos.titulo == "Apartamento Central"
+    assert datos.precio_mensual == Decimal("1800.50")
+    assert datos.habitaciones == 3
+
+
+def test_propiedad_crear_rechaza_solo_espacios_y_faltantes() -> None:
+    """Campos con solo espacios o ausentes se rechazan (FR-003, SC-003)."""
+    import pytest as _pytest
+    from pydantic import ValidationError
+
+    from app.modules.propiedades.schemas import PropiedadCrear
+
+    for campo in ("titulo", "direccion", "ciudad"):
+        malos = _datos_crear_validos()
+        malos[campo] = "   "
+        with _pytest.raises(ValidationError):
+            PropiedadCrear.model_validate(malos)
+
+
+def test_propiedad_crear_rechaza_numericos_invalidos() -> None:
+    """Precio ≤ 0 / no numérico y rangos fuera de límite se rechazan (FR-006)."""
+    import pytest as _pytest
+    from pydantic import ValidationError
+
+    from app.modules.propiedades.schemas import PropiedadCrear
+
+    casos: list[tuple[str, object]] = [
+        ("precio_mensual", "0"),
+        ("precio_mensual", "-5"),
+        ("precio_mensual", "abc"),
+        ("habitaciones", "0"),
+        ("habitaciones", "21"),
+        ("banos", "0"),
+        ("banos", "11"),
+        ("area", "0"),
+        ("area", "-1"),
+    ]
+    for campo, valor in casos:
+        malos = _datos_crear_validos()
+        malos[campo] = valor
+        with _pytest.raises(ValidationError):
+            PropiedadCrear.model_validate(malos)
+
+
+class _RespuestaFalsa:
+    """Respuesta HTTP mínima para simular `httpx` en las pruebas de imagen."""
+
+    content = b"\xff\xd8\xff\xe0bytes-de-imagen"
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+class _ClienteFalso:
+    """`httpx.AsyncClient` simulado; ``fallar=True`` lanza al hacer GET."""
+
+    fallar = False
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        pass
+
+    async def __aenter__(self) -> "_ClienteFalso":
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+    async def get(self, *args: object, **kwargs: object) -> _RespuestaFalsa:
+        if _ClienteFalso.fallar:
+            raise RuntimeError("picsum caído")
+        return _RespuestaFalsa()
+
+
+async def test_generar_imagen_exito_devuelve_ruta_local(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Con picsum OK, `generar_imagen` guarda local y devuelve ruta local (SC-006)."""
+    from uuid import uuid4
+
+    from app.modules.propiedades import imagenes
+
+    escrito: dict[str, bytes] = {}
+
+    def _fake_write(self: object, data: bytes) -> int:
+        escrito["data"] = data
+        return len(data)
+
+    _ClienteFalso.fallar = False
+    monkeypatch.setattr(f"{_IMG}.httpx.AsyncClient", _ClienteFalso)
+    monkeypatch.setattr(f"{_IMG}.Path.mkdir", lambda *a, **k: None)
+    monkeypatch.setattr(f"{_IMG}.Path.write_bytes", _fake_write)
+
+    pid = uuid4()
+    ruta = await imagenes.generar_imagen(pid)
+
+    assert ruta == f"/static/img/propiedades/{pid}.jpg"
+    assert not ruta.startswith("http")
+    assert escrito.get("data") == _RespuestaFalsa.content
+
+
+async def test_generar_imagen_fallo_devuelve_placeholder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ante fallo de picsum, `generar_imagen` da el placeholder local (FR-008)."""
+    from uuid import uuid4
+
+    from app.modules.propiedades import imagenes
+
+    _ClienteFalso.fallar = True
+    monkeypatch.setattr(f"{_IMG}.httpx.AsyncClient", _ClienteFalso)
+
+    ruta = await imagenes.generar_imagen(uuid4())
+
+    assert ruta == imagenes.PLACEHOLDER
+    assert not ruta.startswith("http")
+
+
+async def test_crear_propiedad_persiste_disponible(
+    sesion_bd: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`crear_propiedad` inserta con id UUID y estado disponible (SC-001)."""
+    from uuid import UUID
+
+    from app.modules.propiedades import imagenes, service
+    from app.modules.propiedades.schemas import PropiedadCrear
+
+    async def _sin_red(_pid: UUID) -> str:
+        return imagenes.PLACEHOLDER
+
+    # Evita salida a red: el servicio usa imagenes.generar_imagen.
+    monkeypatch.setattr(imagenes, "generar_imagen", _sin_red)
+
+    antes = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
+    creada = await service.crear_propiedad(
+        sesion_bd, PropiedadCrear.model_validate(_datos_crear_validos())
+    )
+    despues = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
+
+    assert despues == antes + 1
+    assert isinstance(creada.id, UUID)
+    assert creada.estado.value == "disponible"
+    assert not creada.imagen.startswith("http")
+
+    # Limpieza: no dejar la fila de prueba en la base.
+    await sesion_bd.execute(
+        text("DELETE FROM propiedades WHERE id = :id"), {"id": str(creada.id)}
+    )
+    await sesion_bd.commit()

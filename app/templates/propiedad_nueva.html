@@ -1,0 +1,65 @@
+{#
+  Página de alta de propiedad (spec 007).
+
+  Formulario server-rendered que crea una propiedad. Los campos se pintan con
+  `_form_field.html` (label + input + error inline). La plantilla solo interpola;
+  la validación y el formateo de errores viven en el servidor (FR-011).
+
+  Contexto:
+    valores        — dict {campo: valor} para conservar lo introducido.
+    errores        — dict {campo: mensaje} de validación (vacío en GET).
+    seccion_activa — "propiedades" (marca la entrada activa del sidebar).
+
+  Solo consume tokens e iconos existentes: cero altas de token (VTG).
+#}
+{% extends "base.html" %}
+
+{% block titulo %}Nueva propiedad · Realtor{% endblock %}
+
+{% set campos = [
+  ("titulo", "Título", "text"),
+  ("direccion", "Dirección", "text"),
+  ("ciudad", "Ciudad", "text"),
+  ("precio_mensual", "Precio mensual", "number"),
+  ("habitaciones", "Habitaciones", "number"),
+  ("banos", "Baños", "number"),
+  ("area", "Área (m²)", "number"),
+] %}
+
+{% block contenido %}
+  <div class="alta-propiedad">
+    <header class="alta-propiedad__encabezado">
+      <h1 class="alta-propiedad__titulo">Nueva propiedad</h1>
+      <p class="alta-propiedad__subtitulo texto-muted">
+        Completa los datos para registrar una propiedad.
+      </p>
+    </header>
+
+    {% if errores %}
+      {% with variante="peligro", titulo="Revisa el formulario",
+              mensaje="Hay campos con errores. Corrígelos e inténtalo de nuevo." %}
+        {% include "components/_alerta.html" %}
+      {% endwith %}
+    {% endif %}
+
+    <form class="alta-propiedad__form" method="post" action="/propiedades/nueva" novalidate>
+      {% for nombre, etiqueta, tipo in campos %}
+        {% with
+          nombre=nombre,
+          etiqueta=etiqueta,
+          tipo=tipo,
+          requerido=true,
+          valor=valores.get(nombre, ""),
+          error=errores.get(nombre)
+        %}
+          {% include "components/_form_field.html" %}
+        {% endwith %}
+      {% endfor %}
+
+      <div class="alta-propiedad__acciones">
+        <a class="boton boton--secundario" href="/propiedades">Cancelar</a>
+        <button type="submit" class="boton boton--primario">Crear propiedad</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

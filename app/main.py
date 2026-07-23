@@ -16,10 +16,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Request, Response, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from app.config import settings
 from app.database import engine, get_session
 from app.modules.dashboard import service as dashboard
 from app.modules.propiedades import service as propiedades
+from app.modules.propiedades.schemas import PropiedadCrear
 
 DIR_APP = Path(__file__).resolve().parent
 DIR_ESTATICOS = DIR_APP / "static"
@@ -266,3 +267,84 @@ async def pagina_propiedades(request: Request, session: SesionDep) -> HTMLRespon
         "propiedades.html",
         {"propiedades": tarjetas, "seccion_activa": "propiedades"},
     )
+
+
+# Campos del formulario de alta (spec 007), en orden de aparición.
+CAMPOS_ALTA = (
+    "titulo",
+    "direccion",
+    "ciudad",
+    "precio_mensual",
+    "habitaciones",
+    "banos",
+    "area",
+)
+
+# Mensaje en español por tipo de error de Pydantic, para mostrarlo junto al campo.
+_MENSAJES_ERROR = {
+    "string_too_short": "Este campo es obligatorio.",
+    "missing": "Este campo es obligatorio.",
+    "greater_than": "Debe ser un número mayor que 0.",
+    "decimal_parsing": "Debe ser un número válido.",
+    "int_parsing": "Debe ser un número entero válido.",
+    "int_from_float": "Debe ser un número entero.",
+    "greater_than_equal": "Está fuera del rango permitido.",
+    "less_than_equal": "Está fuera del rango permitido.",
+}
+
+
+def _errores_por_campo(exc: ValidationError) -> dict[str, str]:
+    """Proyecta un ``ValidationError`` a un dict ``{campo: mensaje}`` en español.
+
+    Se queda con el primer error de cada campo; si el tipo no está mapeado, usa
+    un mensaje genérico. La plantilla lo pinta con ``_form_field.html``.
+    """
+    errores: dict[str, str] = {}
+    for error in exc.errors():
+        campo = str(error["loc"][0]) if error["loc"] else "formulario"
+        if campo not in errores:
+            errores[campo] = _MENSAJES_ERROR.get(error["type"], "Valor no válido.")
+    return errores
+
+
+@app.get("/propiedades/nueva", response_class=HTMLResponse)
+async def formulario_nueva_propiedad(request: Request) -> HTMLResponse:
+    """Muestra el formulario de alta de propiedad, vacío (spec 007, FR-001)."""
+    logger.info("propiedades.nueva.formulario")
+    return plantillas.TemplateResponse(
+        request,
+        "propiedad_nueva.html",
+        {"valores": {}, "errores": {}, "seccion_activa": "propiedades"},
+    )
+
+
+@app.post("/propiedades/nueva")
+async def crear_nueva_propiedad(request: Request, session: SesionDep) -> Response:
+    """Da de alta una propiedad desde el formulario (spec 007, FR-009, FR-010).
+
+    Valida la entrada; ante error re-renderiza el formulario con los mensajes
+    por campo y los valores introducidos, sin persistir. En éxito crea y aplica
+    POST-Redirect-GET (303) hacia ``/propiedades``.
+    """
+    formulario = await request.form()
+    valores = {
+        campo: (v if isinstance(v := formulario.get(campo), str) else "")
+        for campo in CAMPOS_ALTA
+    }
+    try:
+        datos = PropiedadCrear.model_validate(valores)
+    except ValidationError as exc:
+        logger.info("propiedades.nueva.invalida")
+        return plantillas.TemplateResponse(
+            request,
+            "propiedad_nueva.html",
+            {
+                "valores": valores,
+                "errores": _errores_por_campo(exc),
+                "seccion_activa": "propiedades",
+            },
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    creada = await propiedades.crear_propiedad(session, datos)
+    logger.info("propiedades.nueva.creada", extra={"id": str(creada.id)})
+    return RedirectResponse("/propiedades", status_code=status.HTTP_303_SEE_OTHER)
