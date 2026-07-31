@@ -10,6 +10,7 @@ datos de ejemplo que la spec 002 reemplazará por un módulo real.
 
 import asyncio
 import logging
+import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,6 +29,8 @@ from app.config import settings
 from app.database import engine, get_session
 from app.modules.dashboard import service as dashboard
 from app.modules.propiedades import service as propiedades
+from app.modules.propiedades.models import EstadoPropiedad
+from app.modules.propiedades.schemas import PropiedadOut
 
 DIR_APP = Path(__file__).resolve().parent
 DIR_ESTATICOS = DIR_APP / "static"
@@ -261,10 +264,19 @@ async def pagina_propiedades(request: Request, session: SesionDep) -> HTMLRespon
     """
     logger.info("propiedades.solicitada")
     tarjetas = await propiedades.listar_para_cards(session)
+    # Avisos tras editar (spec 008): flags de query leídos para mostrar la alerta.
+    aviso: dict[str, str] | None = None
+    if request.query_params.get("actualizada"):
+        aviso = {"variante": "exito", "mensaje": "Propiedad actualizada."}
+    elif request.query_params.get("no_encontrada"):
+        aviso = {
+            "variante": "advertencia",
+            "mensaje": "La propiedad no existe o fue eliminada.",
+        }
     return plantillas.TemplateResponse(
         request,
         "propiedades.html",
-        {"propiedades": tarjetas, "seccion_activa": "propiedades"},
+        {"propiedades": tarjetas, "seccion_activa": "propiedades", "aviso": aviso},
     )
 
 
@@ -323,3 +335,100 @@ async def crear_nueva_propiedad(request: Request, session: SesionDep) -> Respons
     creada = await propiedades.crear_propiedad(session, datos)
     logger.info("propiedades.nueva.creada", extra={"id": str(creada.id)})
     return RedirectResponse("/propiedades", status_code=status.HTTP_303_SEE_OTHER)
+
+
+# Opciones del dropdown de estado (spec 008): valor del catálogo + etiqueta.
+_ESTADOS_OPCIONES = [(e.value, e.value.capitalize()) for e in EstadoPropiedad]
+
+_REDIRECT_NO_ENCONTRADA = "/propiedades?no_encontrada=1"
+
+
+def _valores_desde_propiedad(p: PropiedadOut) -> dict[str, str]:
+    """Proyecta la propiedad a strings para precargar el formulario de edición."""
+    return {
+        "titulo": p.titulo,
+        "direccion": p.direccion,
+        "ciudad": p.ciudad,
+        "precio_mensual": str(p.precio_mensual),
+        "habitaciones": str(p.habitaciones),
+        "banos": str(p.banos),
+        "area": str(p.area),
+        "estado": p.estado.value,
+    }
+
+
+@app.get("/propiedades/{propiedad_id}/editar", response_class=HTMLResponse)
+async def formulario_editar_propiedad(
+    propiedad_id: str, request: Request, session: SesionDep
+) -> Response:
+    """Muestra el formulario de edición precargado (spec 008, FR-002, FR-010).
+
+    Si el id no es un UUID válido o la propiedad no existe, redirige al listado
+    con un aviso (no 404, no error).
+    """
+    try:
+        pid = uuid.UUID(propiedad_id)
+    except ValueError:
+        return RedirectResponse(
+            _REDIRECT_NO_ENCONTRADA, status_code=status.HTTP_303_SEE_OTHER
+        )
+    propiedad = await propiedades.obtener_para_edicion(session, pid)
+    if propiedad is None:
+        return RedirectResponse(
+            _REDIRECT_NO_ENCONTRADA, status_code=status.HTTP_303_SEE_OTHER
+        )
+    return plantillas.TemplateResponse(
+        request,
+        "editar_propiedad.html",
+        {
+            "propiedad_id": propiedad_id,
+            "valores": _valores_desde_propiedad(propiedad),
+            "errores": {},
+            "estados": _ESTADOS_OPCIONES,
+            "seccion_activa": "propiedades",
+        },
+    )
+
+
+@app.post("/propiedades/{propiedad_id}/editar")
+async def editar_propiedad(
+    propiedad_id: str, request: Request, session: SesionDep
+) -> Response:
+    """Guarda la edición de una propiedad (spec 008, FR-005, FR-006, FR-007).
+
+    Valida en el dominio; ante inválido/body vacío re-renderiza el formulario en
+    HTML `400` con errores por campo, sin persistir ni exponer JSON 422. En éxito
+    actualiza y aplica POST-Redirect-GET a `/propiedades?actualizada=1`. Si el id
+    no existe, redirige con aviso.
+    """
+    try:
+        pid = uuid.UUID(propiedad_id)
+    except ValueError:
+        return RedirectResponse(
+            _REDIRECT_NO_ENCONTRADA, status_code=status.HTTP_303_SEE_OTHER
+        )
+    valores = await _leer_formulario(request)
+    datos, errores = propiedades.validar_edicion(valores)
+    if datos is None:
+        logger.info("propiedades.editar.invalida")
+        return plantillas.TemplateResponse(
+            request,
+            "editar_propiedad.html",
+            {
+                "propiedad_id": propiedad_id,
+                "valores": valores,
+                "errores": errores,
+                "estados": _ESTADOS_OPCIONES,
+                "seccion_activa": "propiedades",
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    actualizada = await propiedades.actualizar_propiedad(session, pid, datos)
+    if actualizada is None:
+        return RedirectResponse(
+            _REDIRECT_NO_ENCONTRADA, status_code=status.HTTP_303_SEE_OTHER
+        )
+    logger.info("propiedades.editada", extra={"id": propiedad_id})
+    return RedirectResponse(
+        "/propiedades?actualizada=1", status_code=status.HTTP_303_SEE_OTHER
+    )

@@ -57,5 +57,12 @@
     </ul>
 
     <p class="card-propiedad__precio">{{ propiedad.precio }}</p>
+
+    <div class="card-propiedad__acciones">
+      <a
+        class="boton boton--secundario"
+        href="/propiedades/{{ propiedad.id }}/editar"
+      >Editar</a>
+    </div>
   </div>
 </article>

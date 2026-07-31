@@ -5,6 +5,7 @@ acceden a datos: ``select``, conteo, obtención por identidad de negocio. Sin
 lógica de negocio (FR-G-012, FR-G-014).
 """
 
+import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import func, select
@@ -48,6 +49,13 @@ async def crear(sesion: AsyncSession, propiedad: Propiedad) -> Propiedad:
     await sesion.flush()
     await sesion.refresh(propiedad)
     return propiedad
+
+
+async def obtener_por_id(
+    sesion: AsyncSession, propiedad_id: uuid.UUID
+) -> Propiedad | None:
+    """Obtiene una propiedad por su id técnico (UUID), o ``None`` si no existe."""
+    return await sesion.get(Propiedad, propiedad_id)
 
 
 async def obtener_por_identidad(

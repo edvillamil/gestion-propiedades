@@ -313,6 +313,7 @@ def test_propiedad_crear_rechaza_numericos_invalidos() -> None:
         ("precio_mensual", "-5"),
         ("precio_mensual", "abc"),
         ("habitaciones", "0"),
+        ("habitaciones", "16"),  # 1..15 unificado (spec 008): 16 ahora inválido
         ("habitaciones", "21"),
         ("banos", "0"),
         ("banos", "11"),
@@ -426,6 +427,86 @@ async def test_crear_propiedad_persiste_disponible(
     assert not creada.imagen.startswith("http")
 
     # Limpieza: no dejar la fila de prueba en la base.
+    await sesion_bd.execute(
+        text("DELETE FROM propiedades WHERE id = :id"), {"id": str(creada.id)}
+    )
+    await sesion_bd.commit()
+
+
+# --- Edición de propiedad (spec 008): validación y actualización ---
+
+
+def _datos_editar_validos() -> dict[str, object]:
+    return {**_datos_crear_validos(), "estado": "rentada"}
+
+
+def test_validar_edicion_valido_estado_y_vacio() -> None:
+    """`validar_edicion` valida el estado del catálogo y tolera vacío (FR-007)."""
+    from app.modules.propiedades.service import CAMPOS_EDICION, validar_edicion
+
+    datos, errores = validar_edicion(_datos_editar_validos())  # type: ignore[arg-type]
+    assert datos is not None
+    assert errores == {}
+    assert datos.estado.value == "rentada"
+
+    # Estado fuera del catálogo → rechazado con error en 'estado'.
+    malos = {**_datos_editar_validos(), "estado": "vendida"}
+    d_malo, e_malo = validar_edicion(malos)  # type: ignore[arg-type]
+    assert d_malo is None
+    assert "estado" in e_malo
+
+    # Body vacío → sin datos y error por cada campo de edición (incluido estado).
+    d_vacio, e_vacio = validar_edicion({})
+    assert d_vacio is None
+    assert set(e_vacio) == set(CAMPOS_EDICION)
+
+
+async def test_actualizar_propiedad_persiste_cambios(
+    sesion_bd: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`actualizar_propiedad` muta campos editables sin tocar id/imagen (FR-008)."""
+    from uuid import UUID, uuid4
+
+    from app.modules.propiedades import imagenes, service
+    from app.modules.propiedades.schemas import PropiedadCrear, PropiedadEditar
+
+    async def _sin_red(_pid: UUID) -> str:
+        return imagenes.PLACEHOLDER
+
+    monkeypatch.setattr(imagenes, "generar_imagen", _sin_red)
+
+    # Sembrar una propiedad para editarla.
+    creada = await service.crear_propiedad(
+        sesion_bd, PropiedadCrear.model_validate(_datos_crear_validos())
+    )
+    antes = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
+
+    cambios = {
+        **_datos_crear_validos(),
+        "titulo": "Editado",
+        "habitaciones": "5",
+        "estado": "rentada",
+    }
+    actualizada = await service.actualizar_propiedad(
+        sesion_bd, creada.id, PropiedadEditar.model_validate(cambios)
+    )
+    despues = await sesion_bd.scalar(text("SELECT count(*) FROM propiedades"))
+
+    assert actualizada is not None
+    assert actualizada.id == creada.id  # id intacto
+    assert actualizada.titulo == "Editado"
+    assert actualizada.habitaciones == 5
+    assert actualizada.estado.value == "rentada"
+    assert actualizada.imagen == creada.imagen  # imagen intacta
+    assert despues == antes  # no cambia el conteo total
+
+    # id inexistente → None.
+    inexistente = await service.actualizar_propiedad(
+        sesion_bd, uuid4(), PropiedadEditar.model_validate(_datos_editar_validos())
+    )
+    assert inexistente is None
+
+    # Limpieza.
     await sesion_bd.execute(
         text("DELETE FROM propiedades WHERE id = :id"), {"id": str(creada.id)}
     )

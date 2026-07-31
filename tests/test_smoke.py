@@ -360,6 +360,161 @@ async def test_navbar_boton_nueva_propiedad(
     assert "Nueva propiedad" in cuerpo
 
 
+def _propiedad_out_fake(estado_valor: str = "rentada") -> object:
+    from decimal import Decimal
+    from uuid import uuid4
+
+    from app.modules.propiedades.models import EstadoPropiedad
+    from app.modules.propiedades.schemas import PropiedadOut
+
+    return PropiedadOut(
+        id=uuid4(),
+        titulo="Casa Editable",
+        direccion="9 Edit St",
+        ciudad="Miami",
+        precio_mensual=Decimal("1500"),
+        habitaciones=3,
+        banos=2,
+        area=88,
+        estado=EstadoPropiedad(estado_valor),
+        imagen="/static/img/placeholder-propiedad.svg",
+    )
+
+
+_FORM_EDITAR_VALIDO = {
+    "titulo": "Casa Editada",
+    "direccion": "9 Edit St",
+    "ciudad": "Miami",
+    "precio_mensual": "1600",
+    "habitaciones": "4",
+    "banos": "2",
+    "area": "90",
+    "estado": "rentada",
+}
+
+_ID_DEMO = "11111111-1111-1111-1111-111111111111"
+
+
+async def test_form_editar_precarga_y_estado_seleccionado(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """GET edición responde 200 precargado con el estado seleccionado (SC-003)."""
+
+    async def _fake_obtener(_sesion: object, _pid: object) -> object:
+        return _propiedad_out_fake("rentada")
+
+    monkeypatch.setattr(
+        "app.modules.propiedades.service.obtener_para_edicion", _fake_obtener
+    )
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get(f"/propiedades/{_ID_DEMO}/editar")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert 'value="Casa Editable"' in cuerpo
+    # El estado actual aparece seleccionado en el dropdown.
+    assert '<option value="rentada" selected>' in cuerpo
+
+
+async def test_form_editar_id_inexistente_redirige(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """GET edición de id inexistente → 303 a /propiedades?no_encontrada=1 (FR-010)."""
+
+    async def _fake_none(_sesion: object, _pid: object) -> object | None:
+        return None
+
+    monkeypatch.setattr(
+        "app.modules.propiedades.service.obtener_para_edicion", _fake_none
+    )
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.get(f"/propiedades/{_ID_DEMO}/editar")
+
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/propiedades?no_encontrada=1"
+
+
+async def test_post_editar_valido_redirige(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """POST edición válido actualiza y redirige con confirmación (SC-001)."""
+
+    async def _fake_actualizar(_sesion: object, _pid: object, _datos: object) -> object:
+        return _propiedad_out_fake("rentada")
+
+    monkeypatch.setattr(
+        "app.modules.propiedades.service.actualizar_propiedad", _fake_actualizar
+    )
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post(
+            f"/propiedades/{_ID_DEMO}/editar", data=_FORM_EDITAR_VALIDO
+        )
+
+    assert respuesta.status_code == 303
+    assert respuesta.headers["location"] == "/propiedades?actualizada=1"
+
+
+async def test_post_editar_invalido_html_400_sin_actualizar(
+    cliente_db_sana: Callable[[], AsyncClient],
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    """POST edición inválido/vacío → 400 HTML, sin actualizar, sin JSON (FR-006)."""
+    llamado = {"upd": False}
+
+    async def _spy_actualizar(_s: object, _p: object, _d: object) -> object:
+        llamado["upd"] = True
+        return _propiedad_out_fake()
+
+    monkeypatch.setattr(
+        "app.modules.propiedades.service.actualizar_propiedad", _spy_actualizar
+    )
+
+    async with cliente_db_sana() as cliente:
+        respuesta = await cliente.post(f"/propiedades/{_ID_DEMO}/editar", data={})
+
+    assert respuesta.status_code == 400
+    assert respuesta.headers["content-type"].startswith("text/html")
+    assert "campo__error" in respuesta.text
+    assert '"detail"' not in respuesta.text
+    assert llamado["upd"] is False
+
+
+async def test_card_incluye_boton_editar(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+    card_factory: Callable[..., PropiedadCard],
+) -> None:
+    """Cada card enlaza a la edición de esa propiedad por su id (SC-004)."""
+    from uuid import UUID
+
+    pid = UUID(_ID_DEMO)
+    async with cliente_con_propiedades([card_factory(id=pid)]) as cliente:
+        respuesta = await cliente.get("/propiedades")
+
+    cuerpo = respuesta.text
+    assert f'href="/propiedades/{_ID_DEMO}/editar"' in cuerpo
+    assert "Editar" in cuerpo
+
+
+async def test_listado_muestra_confirmacion_tras_editar(
+    cliente_con_propiedades: Callable[[Sequence[PropiedadCard]], AsyncClient],
+    card_factory: Callable[..., PropiedadCard],
+) -> None:
+    """/propiedades?actualizada=1 muestra la alerta de confirmación (SC-005)."""
+    async with cliente_con_propiedades([card_factory()]) as cliente:
+        respuesta = await cliente.get("/propiedades?actualizada=1")
+
+    cuerpo = respuesta.text
+    assert respuesta.status_code == 200
+    assert "Propiedad actualizada." in cuerpo
+    assert "alerta" in cuerpo
+
+
 async def test_actividad_estado_vacio() -> None:
     """Con la colección vacía, el componente muestra el estado vacío (FR-003a).
 

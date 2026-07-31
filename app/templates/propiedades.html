@@ -22,6 +22,12 @@
       <h1 class="propiedades__titulo">Propiedades</h1>
     </header>
 
+    {% if aviso %}
+      {% with variante=aviso.variante, mensaje=aviso.mensaje %}
+        {% include "components/_alerta.html" %}
+      {% endwith %}
+    {% endif %}
+
     {% if propiedades %}
       <section class="propiedades__grid" aria-label="Listado de propiedades">
         {% for propiedad in propiedades %}

@@ -7,6 +7,7 @@ sin levantar servidor ni abrir puerto, mediante ``httpx.AsyncClient`` sobre
 (D-010).
 """
 
+import uuid
 from collections.abc import AsyncGenerator, Callable, Generator, Sequence
 
 import pytest
@@ -109,6 +110,7 @@ def cliente_db_con_conteos() -> Callable[[], AsyncClient]:
 
 def hacer_card(
     *,
+    id: uuid.UUID | None = None,
     titulo: str = "Casa en Miami",
     direccion: str = "123 Ocean Dr",
     habitaciones: int = 3,
@@ -122,6 +124,7 @@ def hacer_card(
 ) -> PropiedadCard:
     """Construye un `PropiedadCard` de prueba con valores por defecto razonables."""
     return PropiedadCard(
+        id=id if id is not None else uuid.uuid4(),
         titulo=titulo,
         direccion=direccion,
         habitaciones=habitaciones,

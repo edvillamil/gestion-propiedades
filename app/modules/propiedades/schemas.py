@@ -13,11 +13,16 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.modules.propiedades.models import EstadoPropiedad
 
-# Texto obligatorio: se recorta el espaciado y se exige contenido real, de modo
-# que un valor con solo espacios cuente como vacío (spec 007, FR-003).
+# Tipos de dominio compartidos por crear (007) y editar (008). Centralizar aquí
+# las reglas garantiza validación uniforme. `habitaciones` se unifica a 1..15
+# (spec 008); `banos` permanece entero 1..10 (medios-baños fuera de alcance).
 TextoObligatorio = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1)
 ]
+PrecioMensual = Annotated[Decimal, Field(gt=0)]
+Habitaciones = Annotated[int, Field(ge=1, le=15)]
+Banos = Annotated[int, Field(ge=1, le=10)]
+Area = Annotated[int, Field(gt=0)]
 
 
 class PropiedadOut(BaseModel):
@@ -52,6 +57,7 @@ class PropiedadCard(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    id: uuid.UUID
     titulo: str
     direccion: str
     habitaciones: int
@@ -64,14 +70,13 @@ class PropiedadCard(BaseModel):
     tiene_imagen: bool
 
 
-class PropiedadCrear(BaseModel):
-    """Datos de entrada validados para dar de alta una propiedad (spec 007).
+class _PropiedadDatos(BaseModel):
+    """Base de validación de dominio compartida por crear (007) y editar (008).
 
     Frontera de entrada: valida requeridos, normaliza los textos (recorta
-    espacios y exige contenido) y aplica las reglas numéricas de negocio
-    (FR-003, FR-005, FR-006). Los campos numéricos se coercen desde el
-    formulario (strings); un valor no numérico o fuera de rango falla la
-    validación sin persistir nada.
+    espacios y exige contenido) y aplica las reglas numéricas de negocio. Los
+    campos numéricos se coercen desde el formulario (strings); un valor no
+    numérico o fuera de rango falla la validación sin persistir nada.
     """
 
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
@@ -79,7 +84,22 @@ class PropiedadCrear(BaseModel):
     titulo: TextoObligatorio
     direccion: TextoObligatorio
     ciudad: TextoObligatorio
-    precio_mensual: Annotated[Decimal, Field(gt=0)]
-    habitaciones: Annotated[int, Field(ge=1, le=20)]
-    banos: Annotated[int, Field(ge=1, le=10)]
-    area: Annotated[int, Field(gt=0)]
+    precio_mensual: PrecioMensual
+    habitaciones: Habitaciones
+    banos: Banos
+    area: Area
+
+
+class PropiedadCrear(_PropiedadDatos):
+    """Datos de entrada del alta (spec 007). Reglas compartidas; el estado inicial
+    lo fija el servicio en ``disponible``, por eso no es campo del formulario."""
+
+
+class PropiedadEditar(_PropiedadDatos):
+    """Datos de entrada de la edición (spec 008): base compartida + ``estado``.
+
+    El estado se tipa con el ``Enum`` del catálogo; un valor fuera del catálogo
+    (p. ej. manipulando el dropdown) falla la validación (FR-007).
+    """
+
+    estado: EstadoPropiedad

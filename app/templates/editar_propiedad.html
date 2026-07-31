@@ -1,0 +1,95 @@
+{#
+  Página de edición de propiedad (spec 008).
+
+  Formulario server-rendered **precargado** con los datos actuales. Los campos de
+  texto usan `_form_field.html`; `estado` es un `<select>` con el catálogo y el
+  valor actual seleccionado. La plantilla solo interpola; la validación y el
+  formateo de errores viven en el servidor (FR-011).
+
+  Contexto:
+    propiedad_id   — id de la propiedad (str), para el `action` del formulario.
+    valores        — dict {campo: valor} precargado / conservado tras un error.
+    errores        — dict {campo: mensaje} de validación (vacío en GET).
+    estados        — lista de (valor, etiqueta) para el dropdown de estado.
+    seccion_activa — "propiedades" (marca la entrada activa del sidebar).
+
+  Solo consume tokens e iconos existentes: cero altas de token (VTG).
+#}
+{% extends "base.html" %}
+
+{% block titulo %}Editar propiedad · Realtor{% endblock %}
+
+{% set campos = [
+  ("titulo", "Título", "text"),
+  ("direccion", "Dirección", "text"),
+  ("ciudad", "Ciudad", "text"),
+  ("precio_mensual", "Precio mensual", "number"),
+  ("habitaciones", "Habitaciones", "number"),
+  ("banos", "Baños", "number"),
+  ("area", "Área (m²)", "number"),
+] %}
+
+{% block contenido %}
+  <div class="alta-propiedad">
+    <header class="alta-propiedad__encabezado">
+      <h1 class="alta-propiedad__titulo">Editar propiedad</h1>
+      <p class="alta-propiedad__subtitulo texto-muted">
+        Modifica los datos y guarda los cambios.
+      </p>
+    </header>
+
+    {% if errores %}
+      {% with variante="peligro", titulo="Revisa el formulario",
+              mensaje="Hay campos con errores. Corrígelos e inténtalo de nuevo." %}
+        {% include "components/_alerta.html" %}
+      {% endwith %}
+    {% endif %}
+
+    <form
+      class="alta-propiedad__form"
+      method="post"
+      action="/propiedades/{{ propiedad_id }}/editar"
+      novalidate
+    >
+      {% for nombre, etiqueta, tipo in campos %}
+        {% with
+          nombre=nombre,
+          etiqueta=etiqueta,
+          tipo=tipo,
+          requerido=true,
+          valor=valores.get(nombre, ""),
+          error=errores.get(nombre)
+        %}
+          {% include "components/_form_field.html" %}
+        {% endwith %}
+      {% endfor %}
+
+      {# Estado: dropdown con el catálogo y el actual seleccionado (FR-003). #}
+      <div class="campo {{ 'campo--con-error' if errores.get('estado') }}">
+        <label class="campo__label" for="estado">
+          Estado <span class="campo__requerido" aria-hidden="true">*</span>
+        </label>
+        <select
+          class="campo__input"
+          id="estado"
+          name="estado"
+          {% if errores.get('estado') %}aria-invalid="true" aria-describedby="estado-error"{% endif %}
+        >
+          {% for valor, etiqueta in estados %}
+            <option value="{{ valor }}" {{ 'selected' if valores.get('estado') == valor }}>
+              {{ etiqueta }}
+            </option>
+          {% endfor %}
+        </select>
+        {% if errores.get('estado') %}
+          <p class="campo__error" id="estado-error">{{ errores.get('estado') }}</p>
+        {% endif %}
+      </div>
+
+      <div class="alta-propiedad__acciones">
+        <a class="boton boton--secundario" href="/propiedades">Cancelar</a>
+        <button type="submit" class="boton boton--primario">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

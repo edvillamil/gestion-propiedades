@@ -13,7 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.propiedades import imagenes, repository
 from app.modules.propiedades.models import EstadoPropiedad, Propiedad
-from app.modules.propiedades.schemas import PropiedadCard, PropiedadCrear, PropiedadOut
+from app.modules.propiedades.schemas import (
+    PropiedadCard,
+    PropiedadCrear,
+    PropiedadEditar,
+    PropiedadOut,
+)
 
 # Campos del alta, en orden de aparición en el formulario (spec 007).
 CAMPOS_ALTA = (
@@ -64,6 +69,27 @@ def validar_alta(
     valores = {campo: (crudos.get(campo) or "") for campo in CAMPOS_ALTA}
     try:
         datos = PropiedadCrear.model_validate(valores)
+    except ValidationError as exc:
+        return None, _errores_por_campo(exc)
+    return datos, {}
+
+
+# Campos del formulario de edición: los del alta más el estado (dropdown).
+CAMPOS_EDICION = (*CAMPOS_ALTA, "estado")
+
+
+def validar_edicion(
+    crudos: Mapping[str, str],
+) -> tuple[PropiedadEditar | None, dict[str, str]]:
+    """Valida los datos crudos de la edición en el dominio (spec 008).
+
+    Misma política que ``validar_alta`` (mensajes por campo, tolerante a body
+    vacío) más la validación de ``estado`` contra el catálogo (FR-007). Devuelve
+    ``(datos, {})`` o ``(None, errores)``.
+    """
+    valores = {campo: (crudos.get(campo) or "") for campo in CAMPOS_EDICION}
+    try:
+        datos = PropiedadEditar.model_validate(valores)
     except ValidationError as exc:
         return None, _errores_por_campo(exc)
     return datos, {}
@@ -148,6 +174,43 @@ async def crear_propiedad(sesion: AsyncSession, datos: PropiedadCrear) -> Propie
     return _a_dto(propiedad)
 
 
+async def obtener_para_edicion(
+    sesion: AsyncSession, propiedad_id: uuid.UUID
+) -> PropiedadOut | None:
+    """Devuelve la propiedad (DTO) para precargar el formulario, o ``None``."""
+    propiedad = await repository.obtener_por_id(sesion, propiedad_id)
+    return _a_dto(propiedad) if propiedad is not None else None
+
+
+async def actualizar_propiedad(
+    sesion: AsyncSession, propiedad_id: uuid.UUID, datos: PropiedadEditar
+) -> PropiedadOut | None:
+    """Actualiza una propiedad existente con datos ya validados (spec 008).
+
+    Carga por id; si no existe devuelve ``None`` (la ruta redirige con aviso). En
+    otro caso muta solo los campos editables (nunca `id` ni `imagen`), hace
+    **commit** explícito (``get_session`` no commitea) y devuelve el DTO. Ante
+    error, `rollback` y propaga. Sin bloqueo optimista: last-write-wins.
+    """
+    propiedad = await repository.obtener_por_id(sesion, propiedad_id)
+    if propiedad is None:
+        return None
+    propiedad.titulo = datos.titulo
+    propiedad.direccion = datos.direccion
+    propiedad.ciudad = datos.ciudad
+    propiedad.precio_mensual = datos.precio_mensual
+    propiedad.habitaciones = datos.habitaciones
+    propiedad.banos = datos.banos
+    propiedad.area = datos.area
+    propiedad.estado = datos.estado
+    try:
+        await sesion.commit()
+    except Exception:
+        await sesion.rollback()
+        raise
+    return _a_dto(propiedad)
+
+
 def _a_card(propiedad: PropiedadOut) -> PropiedadCard:
     """Proyecta un ``PropiedadOut`` a un ``PropiedadCard`` de presentación (spec 006).
 
@@ -158,6 +221,7 @@ def _a_card(propiedad: PropiedadOut) -> PropiedadCard:
     """
     imagen = propiedad.imagen.strip()
     return PropiedadCard(
+        id=propiedad.id,
         titulo=propiedad.titulo,
         direccion=propiedad.direccion,
         habitaciones=propiedad.habitaciones,

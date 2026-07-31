@@ -688,6 +688,12 @@ h3 {
   font-weight: 600;
 }
 
+.card-propiedad__acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
 /* --- Página de propiedades (spec 006) --- */
 
 .propiedades__encabezado {
